@@ -27,9 +27,10 @@ object Insights {
 
     /** Wakeup sources that held the phone awake the longest since boot */
     suspend fun topWakeups(): List<Wakeup> {
+        // The shell's own read: hundreds of wakeup sources, no process for each
         val script = "for w in ${Nodes.WAKEUP_CLASS}/*; do " +
-            "echo \"\$(cat \$w/total_time_ms 2>/dev/null) \$(cat \$w/active_count 2>/dev/null) \$(cat \$w/name 2>/dev/null)\"; " +
-            "done | sort -rn | head -n $TOP_WAKEUPS"
+            "t=0; c=0; n=; read t < \$w/total_time_ms; read c < \$w/active_count; read n < \$w/name; " +
+            "echo \"\$t \$c \$n\"; done 2>/dev/null | sort -rn | head -n $TOP_WAKEUPS"
         val r = RootShell.run(script)
         return r.out.mapNotNull { line ->
             val p = line.trim().split(Regex("\\s+"), limit = 3)

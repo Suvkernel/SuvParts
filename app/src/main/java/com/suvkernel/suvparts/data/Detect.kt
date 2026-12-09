@@ -1,6 +1,10 @@
 package com.suvkernel.suvparts.data
 
-/** SuvParts only runs on Suvkernel: its controls are Suvkernel's own kernel files */
+/**
+ * SuvParts runs on any Suvkernel build. Older builds lack some controls; each
+ * screen checks its own files and says what this build does not have, instead
+ * of the whole app refusing to open.
+ */
 object Detect {
     private const val KERNEL_TAG = "Suvkernel"
 
@@ -11,11 +15,9 @@ object Detect {
     }
 
     suspend fun check(): Result {
-        val v = SysFs.readMany(listOf(Nodes.OSRELEASE, Nodes.DC_DIMMING))
+        val v = SysFs.readMany(listOf(Nodes.OSRELEASE))
         if (v.isEmpty()) return Result.NoRoot
         val release = v[Nodes.OSRELEASE].orEmpty().trim()
-        // The name can be faked by any kernel; the DC dimming switch is Suvkernel's own
-        val suv = release.contains(KERNEL_TAG, ignoreCase = true) && v[Nodes.DC_DIMMING] != null
-        return if (suv) Result.Ok else Result.NotSuvkernel(release)
+        return if (release.contains(KERNEL_TAG, ignoreCase = true)) Result.Ok else Result.NotSuvkernel(release)
     }
 }

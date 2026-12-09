@@ -235,4 +235,126 @@
     <string name="ota_tag_flashed">Flashed</string>
     <string name="ota_tag_failed">Failed</string>
     <string name="ota_downloading_label">Downloading</string>
+
+    <!-- Features an older kernel build does not have -->
+    <string name="missing_tag">Not in this kernel build</string>
+    <string name="missing_dc">DC dimming came in Suvkernel build #110. This build does not have it. Update from the Update tab to get it.</string>
+    <string name="missing_charge_limit">The charge limit works from Suvkernel build #111. This build cannot stop charging early. Update from the Update tab to get it.</string>
+    <string name="missing_power">Real watts come from Suvkernel build #111. On this build the number is worked out from the battery alone, and while charging it can read 0. Update from the Update tab to get it.</string>
+    <string name="missing_input">This kernel does not have the charger switch (qcom-battery input_suspend).</string>
+    <string name="missing_touch">The touch driver here has no report rate control. It is only in the Goodix panel driver.</string>
+    <string name="missing_haptic">The vibration motor driver here has no strength control. It is only in the Awinic driver.</string>
+    <string name="missing_mglru">This kernel build was made without multi-gen LRU.</string>
+    <string name="missing_thp">This kernel build was made without transparent huge pages.</string>
+
+    <!-- Charge graph -->
+    <string name="graph_title_now">This charge</string>
+    <string name="graph_title_last">Last charge</string>
+    <string name="graph_empty">Nothing recorded yet. Plug in the charger and the graph fills in, a point every 10 seconds, even with the app closed.</string>
+    <string formatted="false" name="graph_percent">Battery %</string>
+    <string name="graph_watts">Watts (top = %1$s W)</string>
+    <string name="graph_from_to">Battery</string>
+    <string name="graph_time">Plugged in for</string>
+    <string name="graph_peak">Fastest</string>
+    <string name="graph_hottest">Hottest battery</string>
+    <string name="graph_eta">About this long to %1$d%%</string>
+    <string name="ex_graph">SuvParts records every charge: the battery level, the watts coming in and the battery temperature. It shows the one going on now, or the last one after you unplug.</string>
+    <string name="ex_graph_when">Use it to compare chargers and cables, or to see where charging slows down. It usually slows near full and when the battery gets warm.</string>
+
+    <!-- Boot safety -->
+    <string name="safety_title">Saved settings were held back</string>
+    <string name="safety_tag">Boot safety</string>
+    <string name="safety_body">The phone restarted twice in a row soon after SuvParts applied your settings, so this boot started with the kernel defaults. One of your settings may be too aggressive, like a frequency or a GPU level.</string>
+    <string name="safety_clear">Clear saved settings</string>
+    <string name="safety_apply">Apply them again</string>
+
+    <!-- Heat -->
+    <string name="heat_title">Heat</string>
+    <string name="heat_rom_cap">%1$s capped</string>
+    <string name="heat_rom_cap_hint">These caps are not yours. The ROM\'s thermal or performance service set them, often for heat or while charging. They lift by themselves when it lets go.</string>
+    <string name="heat_none_tag">Nothing held back</string>
+    <string name="heat_none">No kernel thermal limit is on right now.</string>
+    <string name="heat_held_tag">Slowed for heat</string>
+    <string name="ex_heat">The hottest parts of the phone right now, and what the thermal system is slowing down to cool them. The numbers on the right are how hard each limit is pressing: 0 is none, the second number is the most it can.</string>
+    <string name="ex_heat_when">If games stutter after a few minutes, look here. When the cores or GPU show up, the phone is too warm to keep full speed. Taking the case off, lowering the brightness or the Battery profile all help.</string>
+    <string name="part_cpu">Processor</string>
+    <string name="part_gpu">GPU</string>
+    <string name="part_battery">Battery</string>
+    <string name="part_charger">Charging chip</string>
+    <string name="part_skin">Back of the phone</string>
+    <string name="part_memory">RAM</string>
+    <string name="part_modem">Modem</string>
+    <string name="part_camera">Camera</string>
+    <string name="part_wifi">Wi-Fi</string>
+    <string name="held_little">Little cores run slower</string>
+    <string name="held_big">Big cores run slower</string>
+    <string name="held_prime">Prime core runs slower</string>
+    <string name="held_cores_off">Turned off: %1$s</string>
+    <string name="held_gpu">GPU runs slower</string>
+    <string name="held_charging">Charging slowed</string>
+    <string name="held_modem">Modem power cut back</string>
+    <string name="held_storage">Storage runs slower</string>
+    <string name="held_ai">AI engine runs slower</string>
+
+    <!-- Touch and vibration -->
+    <string name="sec_touch">Touch and vibration</string>
+    <string name="touch_title">Touch sampling</string>
+    <string name="touch_fast">480 Hz touch</string>
+    <string name="touch_fast_on">The screen reads your finger 480 times a second</string>
+    <string name="touch_fast_off">The screen reads your finger 240 times a second</string>
+    <string name="touch_game">Touch game mode</string>
+    <string name="touch_game_hint">Less smoothing and faster response, for games</string>
+    <string name="ex_touch">How often the touch panel checks where your finger is. At 480 Hz a tap or swipe reaches the game sooner, so it feels quicker. Game mode also turns down the panel\'s smoothing and edge rejection.</string>
+    <string name="ex_touch_when">Turn it on for fast games. It costs a little battery while the screen is on, so you can also turn it on only for some apps in Per-app profiles.</string>
+    <string name="ex_touch_default">240 Hz, game mode off.</string>
+    <string name="haptic_title">Vibration</string>
+    <string name="haptic_strength">Strength</string>
+    <string name="haptic_test">Test</string>
+    <string name="ex_haptic">How strongly the vibration motor shakes, for taps, the keyboard, notifications and calls. It is set in the motor\'s driver, so it works in every app.</string>
+    <string name="ex_haptic_when">Lower it if the keyboard buzz feels harsh, raise it if you miss notifications in your pocket. Let go of the slider and press Test to feel it.</string>
+    <string name="ex_haptic_default">50%.</string>
+
+    <!-- Per-app profiles -->
+    <string name="apps_title">Per-app profiles</string>
+    <string name="apps_hint">Change the profile, touch and charging when a chosen app opens, and change them back when you leave it.</string>
+    <string name="apps_count">Apps set up: %1$d</string>
+    <string name="apps_watcher_title">App watcher</string>
+    <string name="apps_watcher_switch">Switch with the app on screen</string>
+    <string name="apps_watcher_on">On. SuvParts sees which app is open.</string>
+    <string name="apps_watcher_off">Off. No app changes anything.</string>
+    <string name="ex_apps">To know which app is open, SuvParts uses an accessibility service. It only hears that the app on screen changed, never what is inside other apps. Turning it on here does it through root, the same as the Accessibility screen would.</string>
+    <string name="ex_apps_when">Set games to Gaming with 480 Hz touch, and maybe run them from the charger so the battery stays cool. Everything goes back when you leave the app.</string>
+    <string name="apps_search">Find an app</string>
+    <string name="apps_watcher_label">SuvParts app watcher</string>
+    <string name="apps_watcher_description">Tells SuvParts which app is on screen, so it can switch to the profile you set for that app. It reads nothing inside apps.</string>
+    <string name="rule_profile">Profile</string>
+    <string name="rule_profile_none">Leave as is</string>
+    <string name="rule_fast_touch">480 Hz touch and game mode</string>
+    <string name="rule_fast_touch_hint">Faster touch while this app is open</string>
+    <string name="rule_bypass">Run from the charger</string>
+    <string name="rule_bypass_hint">When plugged in, the battery is not charged while this app is open, so it stays cooler</string>
+    <string name="rule_fast_touch_short">480 Hz</string>
+    <string name="rule_bypass_short">from charger</string>
+    <string name="rule_save">Save</string>
+    <string name="rule_remove">Remove</string>
+
+    <!-- Kernel backup and changelog -->
+    <string name="sec_changelog">What changed</string>
+    <string name="backup_title">Kernel backup</string>
+    <string name="backup_none">No backup yet. One is made by itself before every update, or press Back up now.</string>
+    <string name="backup_kernel">Saved kernel</string>
+    <string name="backup_when">Saved on</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restored_tag">Restored</string>
+    <string name="backup_restored">The saved kernel is written back. Reboot to run it.</string>
+    <string name="backup_confirm_title">Go back to %1$s?</string>
+    <string name="backup_confirm_body">The saved boot and dtbo images are written over the current ones on this slot, then you reboot. Root that was in the saved boot image comes back with it.</string>
+    <string name="ex_backup">A copy of the kernel the phone ran before the last update: the boot and dtbo partitions, checked with SHA-256. It is kept in /data/adb, where only root can read it.</string>
+    <string name="ex_backup_when">If a new build has a problem, like worse battery or a bug, restore and reboot to be back on the old kernel in a minute, with no PC.</string>
+    <string name="changelog_failed">Could not load the release notes from GitHub.</string>
+    <string name="changelog_running">Running</string>
+    <string name="changelog_newer">Newer</string>
+    <string name="changelog_more">Show all</string>
+    <string name="changelog_less">Show less</string>
 </resources>

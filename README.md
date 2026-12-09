@@ -5,10 +5,12 @@ Material 3. Works on any ROM through root (KernelSU or Magisk).
 
 ## Suvkernel only
 
-SuvParts checks the running kernel first. It works only when the kernel is
-Suvkernel (its release name, and the DC dimming switch only Suvkernel has).
-On any other kernel it shows a notice and changes nothing, and the boot
-receiver applies nothing.
+SuvParts checks the running kernel's release name first. On any other kernel it
+shows a notice and changes nothing, and the boot receiver applies nothing.
+
+It runs on every Suvkernel build. A control that an older build does not have
+(DC dimming before #110, the charge limit and real watts before #111) shows a
+"Not in this kernel build" note in its place that says which build brings it.
 
 ## How it looks
 
@@ -22,11 +24,18 @@ that opens three short notes: what it does, when to change it, and the default.
   how fast each CPU group and the GPU run right now; how much of the time since
   boot the phone spent in deep sleep, and what kept it awake the longest (with
   plain names like "Mobile data" or "USB cable or charger"); RAM and ZRAM use.
-- **Power**: live watts, volts and current; charge limit (55–95%, starts again
+  **Heat**: the hottest parts of the phone, what the kernel's thermal limits are
+  slowing down right now, and CPU caps the ROM set on its own.
+- **Power**: live watts, volts and current; a graph of the current or last
+  charge (battery %, watts, time, hottest point, time to full), recorded by a
+  small root shell loop every 10 seconds while plugged in, even with the app
+  closed; charge limit (55–95%, starts again
   5% lower); a switch to run the phone from the charger without charging the
   battery; battery health and cycles.
 - **Display**: DC dimming switch and threshold, and how it works in three steps.
-  Also a Quick Settings tile.
+  Also a Quick Settings tile. Touch sampling (240 or 480 Hz) and touch game
+  mode for the Goodix panel; vibration strength for the Awinic motor, with a
+  test buzz.
 - **Tuning**:
   - one-tap profiles: Battery, Balanced, Gaming
   - CPU governor, min and max frequency for each cluster (little, big, prime)
@@ -39,15 +48,23 @@ that opens three short notes: what it does, when to change it, and the default.
   - **Kernel files**: every file above with its value, plus any file under
     `/sys` or `/proc/sys` opened by path. Read it, write it, and choose whether
     it is set again at boot.
+  - **Per-app profiles**: pick an app and give it a profile, 480 Hz touch, or
+    running from the charger. An accessibility service (window changes only,
+    no window content) tells SuvParts which app is open; every file is put
+    back when you leave the app.
   - **Kernel log**: the last 400 lines of `dmesg`, with a filter. Errors are
     red and warnings amber.
 - **Update**: kernel OTA from this org's
   [releases](https://github.com/Suvkernel/redwood-6.18-kernel/releases).
   Downloads the zip, checks its SHA-256, and flashes it with the zip's own
   AnyKernel3 installer. It offers only newer builds, or the same one again,
-  never an older one.
+  never an older one. The running kernel (boot and dtbo of the active slot) is
+  backed up first, with SHA-256, to `/data/adb/suvparts/backup`; Restore puts
+  it back. The last releases' notes are listed under "What changed".
 
-Every change is applied again at boot, except "ignore the charger". "Clear saved
+Every change is applied again at boot, except "ignore the charger".
+**Boot safety**: if the phone restarts twice in a row within two minutes of
+SuvParts applying settings, the next boot applies nothing and Home says so. "Clear saved
 settings" in Tuning forgets them all; the kernel defaults come back after a
 reboot.
 
@@ -62,6 +79,10 @@ reboot.
 | GPU | `/sys/class/kgsl/kgsl-3d0/{max,min}_pwrlevel` |
 | Charger input | `/sys/class/qcom-battery/input_suspend` |
 | Memory | `/proc/sys/vm/*`, `/sys/kernel/mm/lru_gen/enabled`, `/sys/kernel/mm/transparent_hugepage/enabled` |
+| Touch | `/sys/bus/spi/devices/*/switch_report_rate`, `game_mode` |
+| Vibration | `/sys/bus/i2c/drivers/awinic_haptic/*/gain` |
+| Heat | `/sys/class/thermal/thermal_zone*`, `cooling_device*` |
+| Backup | `/dev/block/by-name/{boot,dtbo}<slot>` |
 | Deep sleep | `/sys/class/wakeup/*`, `/sys/power/suspend_stats` |
 | Storage | `/sys/block/sd*/queue/{scheduler,read_ahead_kb}` |
 | Network | `/proc/sys/net/ipv4/tcp_congestion_control` |

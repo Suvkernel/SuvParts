@@ -5,6 +5,7 @@ import com.suvkernel.suvparts.root.RootShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -14,8 +15,10 @@ import kotlin.coroutines.coroutineContext
 
 /** Finds, downloads and flashes Suvkernel releases from GitHub */
 object KernelOta {
-    private const val LATEST_URL =
-        "https://api.github.com/repos/Suvkernel/redwood-6.18-kernel/releases/latest"
+    private const val REPO_API = "https://api.github.com/repos/Suvkernel/redwood-6.18-kernel"
+    private const val LATEST_URL = "$REPO_API/releases/latest"
+    /** How many past releases the changelog shows */
+    private const val HISTORY_COUNT = 8
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
     private const val BUFFER_BYTES = 64 * 1024
@@ -41,7 +44,33 @@ object KernelOta {
     private fun buildOf(name: String) = Regex("-b(\\d+)-").find(name)?.groupValues?.get(1)?.toIntOrNull()
 
     suspend fun latest(): Release = withContext(Dispatchers.IO) {
-        val json = JSONObject(get(LATEST_URL).decodeToString())
+        parse(JSONObject(get(LATEST_URL).decodeToString())) ?: error("The latest release has no kernel zip")
+    }
+
+    /** A past release for the changelog; [build] is null when its zip has no build number */
+    data class Entry(val build: Int?, val title: String, val notes: String, val publishedAt: String, val pageUrl: String)
+
+    suspend fun history(): List<Entry> = withContext(Dispatchers.IO) {
+        val arr = JSONArray(get("$REPO_API/releases?per_page=$HISTORY_COUNT").decodeToString())
+        (0 until arr.length()).map { i ->
+            val json = arr.getJSONObject(i)
+            val assets = json.getJSONArray("assets")
+            val zip = (0 until assets.length()).map { assets.getJSONObject(it).getString("name") }
+                .firstOrNull { it.endsWith(".zip") && it.contains("redwood") }
+            Entry(
+                build = zip?.let(::buildOf),
+                title = json.optString("name").ifEmpty { json.getString("tag_name") },
+                notes = json.optString("body"),
+                publishedAt = json.optString("published_at").take(DATE_CHARS),
+                pageUrl = json.optString("html_url"),
+            )
+        }
+    }
+
+    /** "2026-12-09" out of an ISO time */
+    private const val DATE_CHARS = 10
+
+    private fun parse(json: JSONObject): Release? {
         val assets = json.getJSONArray("assets")
         var zip: JSONObject? = null
         var sha: String? = null
@@ -53,9 +82,9 @@ object KernelOta {
                 name.endsWith(".zip.sha256") -> sha = a.getString("browser_download_url")
             }
         }
-        val z = zip ?: error("The latest release has no kernel zip")
+        val z = zip ?: return null
         val name = z.getString("name")
-        Release(
+        return Release(
             tag = json.getString("tag_name"),
             title = json.optString("name").ifEmpty { json.getString("tag_name") },
             notes = json.optString("body"),
@@ -109,8 +138,15 @@ object KernelOta {
 
     data class FlashResult(val ok: Boolean, val log: List<String>)
 
-    /** Flashes the zip with its own AnyKernel3 installer, as a recovery would */
-    suspend fun flash(zip: File): FlashResult {
+    /**
+     * Flashes the zip with its own AnyKernel3 installer, as a recovery would.
+     * The running kernel is copied first so it can be put back; without that
+     * copy nothing is flashed.
+     */
+    suspend fun flash(zip: File, installedLabel: String): FlashResult {
+        if (!KernelBackup.save(installedLabel)) {
+            return FlashResult(false, listOf("Could not back up the running kernel, nothing was flashed"))
+        }
         val z = SysFs.quote("$WORK_DIR/kernel.zip")
         val script = """
             rm -rf $WORK_DIR && mkdir -p $WORK_DIR && cp ${SysFs.quote(zip.absolutePath)} $z &&
@@ -121,7 +157,7 @@ object KernelOta {
         val r = RootShell.run(script)
         // AnyKernel3 prints its progress as "ui_print <text>" lines
         val log = r.out.map { it.removePrefix("ui_print").trim() }.filter { it.isNotEmpty() }
-        return FlashResult(r.ok, log)
+        return FlashResult(r.ok, listOf("Backed up the running kernel ($installedLabel)") + log)
     }
 
     suspend fun reboot() = RootShell.run("svc power reboot || reboot")

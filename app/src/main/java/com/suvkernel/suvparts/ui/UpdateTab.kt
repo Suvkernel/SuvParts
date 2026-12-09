@@ -8,7 +8,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,8 +26,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.suvkernel.suvparts.R
 import com.suvkernel.suvparts.ota.KernelOta
 
-/** Release notes are long; the panel shows the start and links to the full page */
-private const val NOTES_PREVIEW_CHARS = 1500
 private const val FLASH_LOG_LINES = 12
 private const val BYTES_PER_MB = 1048576.0
 
@@ -32,7 +35,9 @@ fun updateTab(vm: MainViewModel): LazyListScope.() -> Unit = {
         ScreenHeader(stringResource(R.string.tab_update), "installed · build #${s.buildNumber ?: "?"}")
     }
     item { UpdatePanel(vm) }
-    item { NotesPanel(vm) }
+    item { BackupPanel(vm) }
+    item { SectionLabel(1, stringResource(R.string.sec_changelog)) }
+    item { ChangelogPanel(vm) }
 }
 
 @Composable
@@ -131,19 +136,90 @@ private fun UpdatePanel(vm: MainViewModel) {
     }
 }
 
+/** Each release's notes are cut here in the list; the full text is on GitHub */
+private const val ENTRY_PREVIEW_CHARS = 600
+
 @Composable
-private fun NotesPanel(vm: MainViewModel) {
-    val ota by vm.ota.collectAsStateWithLifecycle()
-    val release: KernelOta.Release = when (val o = ota) {
-        is OtaState.Found -> o.release
-        is OtaState.Downloading -> o.release
-        is OtaState.Ready -> o.release
-        else -> return
+private fun BackupPanel(vm: MainViewModel) {
+    LaunchedEffect(Unit) { vm.loadBackup() }
+    val b by vm.backup.collectAsStateWithLifecycle()
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    Panel(stringResource(R.string.backup_title), explain(R.string.ex_backup, R.string.ex_backup_when), accent = b.restored) {
+        val info = b.info
+        when {
+            !b.loaded -> Progress()
+            info == null -> Hint(stringResource(R.string.backup_none))
+            else -> {
+                Reading(stringResource(R.string.backup_kernel), info.label, Ink.Lime)
+                Reading(stringResource(R.string.backup_when), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    .format(Date(info.savedAt)))
+            }
+        }
+        if (b.busy) Progress()
+        if (b.restored) {
+            Tag(stringResource(R.string.backup_restored_tag))
+            Hint(stringResource(R.string.backup_restored), Ink.Text)
+            ActionButton(stringResource(R.string.ota_reboot), onClick = vm::reboot)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionButton(stringResource(R.string.backup_now), primary = false, enabled = !b.busy, onClick = vm::backupNow)
+                if (info != null) ActionButton(stringResource(R.string.backup_restore), primary = false, enabled = !b.busy) {
+                    confirm = true
+                }
+            }
+        }
+        if (confirm && info != null) {
+            AlertDialog(
+                onDismissRequest = { confirm = false },
+                containerColor = Ink.Panel,
+                title = { Text(stringResource(R.string.backup_confirm_title, info.label)) },
+                text = { Text(stringResource(R.string.backup_confirm_body)) },
+                confirmButton = {
+                    TextButton(onClick = { confirm = false; vm.restoreBackup() }) { Text(stringResource(R.string.backup_restore)) }
+                },
+                dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
     }
-    Panel(stringResource(R.string.ota_notes)) {
+}
+
+@Composable
+private fun ChangelogPanel(vm: MainViewModel) {
+    LaunchedEffect(Unit) { vm.loadHistory() }
+    val history by vm.history.collectAsStateWithLifecycle()
+    val failed by vm.historyFailed.collectAsStateWithLifecycle()
+    val installed = snapOf(vm).buildNumber
+    val list = history
+    when {
+        failed -> Panel { Hint(stringResource(R.string.changelog_failed), Ink.Coral); ActionButton(stringResource(R.string.retry), onClick = vm::loadHistory) }
+        list == null -> Panel { Progress() }
+        else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            list.forEach { e -> ChangelogEntry(e, installed) }
+        }
+    }
+}
+
+@Composable
+private fun ChangelogEntry(e: KernelOta.Entry, installed: Int?) {
+    var open by rememberSaveable(e.pageUrl) { mutableStateOf(false) }
+    val running = e.build != null && e.build == installed
+    val newer = e.build != null && installed != null && e.build > installed
+    Panel(accent = running || newer) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            e.build?.let { Tag("#$it", Ink.Text) }
+            if (running) Tag(stringResource(R.string.changelog_running), Ink.Lime)
+            if (newer) Tag(stringResource(R.string.changelog_newer), Ink.Amber)
+            Tag(e.publishedAt, Ink.Muted)
+        }
+        Text(e.title, fontSize = 16.sp)
         // Markdown shown as plain text: headings and bold marks dropped
-        val notes = release.notes.replace(Regex("(?m)^#+\\s*"), "").replace("**", "").replace("`", "").trim()
-        Hint(if (notes.length > NOTES_PREVIEW_CHARS) notes.take(NOTES_PREVIEW_CHARS) + "…" else notes, Ink.Text)
-        Hint(release.pageUrl, Ink.Lime)
+        val notes = e.notes.replace(Regex("(?m)^#+\\s*"), "").replace("**", "").replace("`", "").trim()
+        if (notes.isNotEmpty()) {
+            val long = notes.length > ENTRY_PREVIEW_CHARS
+            Hint(if (open || !long) notes else notes.take(ENTRY_PREVIEW_CHARS) + "…", Ink.Text,
+                Modifier.clickable(enabled = long) { open = !open })
+            if (long) Hint(stringResource(if (open) R.string.changelog_less else R.string.changelog_more), Ink.Lime,
+                Modifier.clickable { open = !open })
+        }
     }
 }

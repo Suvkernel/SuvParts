@@ -76,6 +76,21 @@ object Nodes {
     /** Xiaomi thermal: the board temperature in millidegrees */
     const val BOARD_TEMP = "/sys/class/thermal/thermal_message/board_sensor_temp"
 
+    /**
+     * Touch and vibration drivers are vendor modules whose sysfs paths carry bus
+     * addresses, so they are found by pattern; redwood ships two touch panels.
+     */
+    const val TOUCH_RATE_GLOB = "/sys/bus/spi/devices/*/switch_report_rate"
+    const val TOUCH_GAME_FILE = "game_mode"
+    const val HAPTIC_GAIN_GLOB = "/sys/bus/i2c/drivers/awinic_haptic/*/gain"
+    /** Goodix report rate: writing 1 picks 480 Hz, 0 picks 240 Hz; it reads back as "480HZ" */
+    const val TOUCH_RATE_FAST = "1"
+    const val TOUCH_RATE_NORMAL = "0"
+    const val TOUCH_RATE_FAST_READ = "480HZ"
+
+    /** Root-only home for the kernel backup and the charge log */
+    const val APP_ROOT_DIR = "/data/adb/suvparts"
+
     /** Only files under these may be read or written from the node editor */
     val EDITABLE_ROOTS = listOf("/sys/", "/proc/sys/")
 }

@@ -40,11 +40,51 @@ class Prefs(context: Context) {
 
     fun forgetNode(path: String) = update { remove(NODE_PREFIX + path) }
 
+    // ---- Boot safety ----
+
+    /** Boots in a row that applied settings and did not stay up long enough to count as fine */
+    var unstableBoots: Int
+        get() = prefs.getInt(KEY_UNSTABLE, 0)
+        set(value) { prefs.edit().putInt(KEY_UNSTABLE, value).commit() }
+
+    /** Settings.Global.BOOT_COUNT of the boot the saved settings were last applied on */
+    var appliedBoot: Int
+        get() = prefs.getInt(KEY_APPLIED_BOOT, -1)
+        set(value) { prefs.edit().putInt(KEY_APPLIED_BOOT, value).commit() }
+
+    /** Set when boot safety stopped applying settings; cleared from the app */
+    var safetyTripped: Boolean
+        get() = prefs.getBoolean(KEY_TRIPPED, false)
+        set(value) { prefs.edit().putBoolean(KEY_TRIPPED, value).commit() }
+
+    // ---- Per-app rules ----
+
+    val appRules: Map<String, String>
+        get() = prefs.all.filterKeys { it.startsWith(APP_PREFIX) }
+            .mapNotNull { (k, v) -> (v as? String)?.let { k.removePrefix(APP_PREFIX) to it } }
+            .toMap()
+
+    fun setAppRule(pkg: String, encoded: String?) = update {
+        if (encoded == null) remove(APP_PREFIX + pkg) else putString(APP_PREFIX + pkg, encoded)
+    }
+
+    /** Values to put back when the app with a rule is left; kept so a restart can still undo it */
+    var appRestore: Map<String, String>
+        get() = prefs.getStringSet(KEY_RESTORE, emptySet()).orEmpty()
+            .mapNotNull { it.split(RESTORE_SEP, limit = 2).takeIf { p -> p.size == 2 }?.let { p -> p[0] to p[1] } }
+            .toMap()
+        set(value) {
+            prefs.edit().putStringSet(KEY_RESTORE, value.map { (k, v) -> "$k$RESTORE_SEP$v" }.toSet()).commit()
+        }
+
     /** Forgets every saved setting; the kernel defaults come back on the next boot */
     fun clearAll() {
         val last = lastChargeLimit
+        val rules = appRules
         update { clear() }
         lastChargeLimit = last
+        // Per-app rules have their own screen and are not tuning values
+        rules.forEach { (pkg, rule) -> setAppRule(pkg, rule) }
     }
 
     private inline fun update(block: SharedPreferences.Editor.() -> Unit) {
@@ -57,6 +97,13 @@ class Prefs(context: Context) {
         const val KEY_CHG = "charge_limit"
         const val KEY_LAST_CHG = "last_charge_limit"
         const val NODE_PREFIX = "node:"
+        const val APP_PREFIX = "app:"
+        const val KEY_UNSTABLE = "unstable_boots"
+        const val KEY_APPLIED_BOOT = "applied_boot"
+        const val KEY_TRIPPED = "safety_tripped"
+        const val KEY_RESTORE = "app_restore"
+        /** Paths never hold a newline, so it can split a path from its value */
+        const val RESTORE_SEP = "\n"
         const val DEFAULT_CHARGE_LIMIT = 80
     }
 }

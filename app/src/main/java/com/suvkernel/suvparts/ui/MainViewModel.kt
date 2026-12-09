@@ -4,7 +4,18 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import android.os.SystemClock
+import android.graphics.drawable.Drawable
+import android.content.Intent
+import android.content.pm.PackageManager
+import com.suvkernel.suvparts.apps.AppRule
+import com.suvkernel.suvparts.apps.PerApp
+import com.suvkernel.suvparts.data.ChargeLog
 import com.suvkernel.suvparts.data.Detect
+import com.suvkernel.suvparts.data.Hardware
+import com.suvkernel.suvparts.data.Thermal
+import com.suvkernel.suvparts.ota.KernelBackup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.suvkernel.suvparts.data.Insights
 import com.suvkernel.suvparts.data.KernelRepo
 import com.suvkernel.suvparts.data.Nodes
@@ -44,6 +55,18 @@ sealed interface OtaState {
     data class Flashed(val release: KernelOta.Release, val ok: Boolean, val log: List<String>) : OtaState
 }
 
+/** The kernel copy kept for a rollback, and what is happening with it */
+data class BackupState(
+    val info: KernelBackup.Info? = null,
+    val loaded: Boolean = false,
+    val busy: Boolean = false,
+    /** Set after a restore; the old kernel runs from the next boot */
+    val restored: Boolean = false,
+)
+
+/** An app with a launcher icon, for the per-app list */
+data class LaunchableApp(val pkg: String, val label: String, val icon: Drawable?)
+
 /** A kernel file shown in the node editor */
 data class NodeValue(val path: String, val value: String?, val saved: Boolean)
 
@@ -76,6 +99,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _log = MutableStateFlow<List<String>>(emptyList())
     val log: StateFlow<List<String>> = _log.asStateFlow()
 
+    private val _safetyTripped = MutableStateFlow(prefs.safetyTripped)
+    val safetyTripped: StateFlow<Boolean> = _safetyTripped.asStateFlow()
+
+    private val _backup = MutableStateFlow(BackupState())
+    val backup: StateFlow<BackupState> = _backup.asStateFlow()
+
+    private val _history = MutableStateFlow<List<KernelOta.Entry>?>(null)
+    val history: StateFlow<List<KernelOta.Entry>?> = _history.asStateFlow()
+    private val _historyFailed = MutableStateFlow(false)
+    val historyFailed: StateFlow<Boolean> = _historyFailed.asStateFlow()
+
+    private val _charge = MutableStateFlow<List<ChargeLog.Sample>>(emptyList())
+    val charge: StateFlow<List<ChargeLog.Sample>> = _charge.asStateFlow()
+
+    private val _thermal = MutableStateFlow<Thermal.State?>(null)
+    val thermal: StateFlow<Thermal.State?> = _thermal.asStateFlow()
+
+    private val _feel = MutableStateFlow<Hardware.Feel?>(null)
+    val feel: StateFlow<Hardware.Feel?> = _feel.asStateFlow()
+
+    private val _rules = MutableStateFlow(PerApp.rules(prefs))
+    val rules: StateFlow<Map<String, AppRule>> = _rules.asStateFlow()
+
+    private val _watcherOn = MutableStateFlow(PerApp.watcherOn(app))
+    val watcherOn: StateFlow<Boolean> = _watcherOn.asStateFlow()
+
+    private val _apps = MutableStateFlow<List<LaunchableApp>?>(null)
+    val apps: StateFlow<List<LaunchableApp>?> = _apps.asStateFlow()
+
     /** Share of the time since boot spent in deep sleep (0..1) */
     val deepSleepShare: Float
         get() {
@@ -86,8 +138,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val lastChargeLimit get() = prefs.lastChargeLimit
     val savedCount get() = prefs.savedNodes.size
+    val savedPaths: Set<String> get() = prefs.savedNodes.keys
 
     private var otaJob: Job? = null
+
+    private companion object {
+        /** Min frequencies above the old max only take on a second pass */
+        const val APPLY_PASSES = 2
+    }
 
     init {
         recheck()
@@ -101,6 +159,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is Detect.Result.NotSuvkernel -> Gate.NotSuvkernel(r.release)
                 Detect.Result.Ok -> Gate.Ready
             }
+            if (_gate.value == Gate.Ready) ChargeLog.ensureRunning()
         }
     }
 
@@ -144,6 +203,124 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadLog() {
         viewModelScope.launch { _log.value = Insights.kernelLog() }
+    }
+
+    fun loadCharge() {
+        viewModelScope.launch { _charge.value = ChargeLog.read() }
+    }
+
+    fun loadThermal() {
+        viewModelScope.launch { _thermal.value = Thermal.read() }
+    }
+
+    // ---- Boot safety ----
+
+    /** The user trusts the saved settings again: apply them now and from the next boot */
+    fun safetyApplyAgain() {
+        prefs.safetyTripped = false
+        prefs.unstableBoots = 0
+        _safetyTripped.value = false
+        viewModelScope.launch {
+            repeat(APPLY_PASSES) { KernelRepo.writeAll(prefs.savedNodes) }
+            _message.value = "Saved settings applied again"
+        }
+    }
+
+    fun safetyClear() {
+        prefs.safetyTripped = false
+        prefs.unstableBoots = 0
+        _safetyTripped.value = false
+        clearSaved()
+    }
+
+    // ---- Touch and vibration ----
+
+    fun loadFeel() {
+        viewModelScope.launch { _feel.value = Hardware.feel() }
+    }
+
+    private fun writeFeel(values: Map<String, String>) {
+        viewModelScope.launch {
+            val ok = KernelRepo.writeAll(values)
+            prefs.saveNodes(ok)
+            if (ok.isEmpty() && values.isNotEmpty()) _message.value = "The driver refused that value"
+            _feel.value = Hardware.feel()
+        }
+    }
+
+    fun setFastTouch(on: Boolean) {
+        val f = _feel.value ?: return
+        writeFeel(Hardware.touchValues(f.paths, on, f.gameMode).filterKeys { it == f.paths.touchRate })
+    }
+
+    fun setGameMode(on: Boolean) {
+        val f = _feel.value ?: return
+        writeFeel(Hardware.touchValues(f.paths, f.fastTouch, on).filterKeys { it == f.paths.touchGame })
+    }
+
+    fun setHapticGain(gain: Int) {
+        val f = _feel.value ?: return
+        writeFeel(Hardware.gainValue(f.paths, gain))
+    }
+
+    // ---- Per-app ----
+
+    fun refreshWatcher() {
+        _watcherOn.value = PerApp.watcherOn(getApplication())
+    }
+
+    fun setWatcher(on: Boolean) {
+        viewModelScope.launch {
+            if (!PerApp.setWatcher(getApplication(), on)) _message.value = "Could not change the app watcher"
+            refreshWatcher()
+        }
+    }
+
+    fun setRule(rule: AppRule) {
+        prefs.setAppRule(rule.pkg, if (rule.isEmpty) null else rule.encode())
+        _rules.value = PerApp.rules(prefs)
+    }
+
+    fun loadApps() {
+        if (_apps.value != null) return
+        viewModelScope.launch {
+            val pm = getApplication<Application>().packageManager
+            _apps.value = withContext(Dispatchers.IO) {
+                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                pm.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
+                    .map { it.activityInfo.applicationInfo }
+                    .distinctBy { it.packageName }
+                    .filter { it.packageName != getApplication<Application>().packageName }
+                    .map { LaunchableApp(it.packageName, pm.getApplicationLabel(it).toString(), pm.getApplicationIcon(it)) }
+                    .sortedBy { it.label.lowercase() }
+            }
+        }
+    }
+
+    // ---- Kernel backup ----
+
+    fun loadBackup() {
+        viewModelScope.launch { _backup.update { it.copy(info = KernelBackup.info(), loaded = true) } }
+    }
+
+    private fun installedLabel() = _snap.value.buildNumber?.let { "#$it" } ?: _snap.value.kernelRelease
+
+    fun backupNow() {
+        viewModelScope.launch {
+            _backup.update { it.copy(busy = true) }
+            val ok = KernelBackup.save(installedLabel())
+            _backup.value = BackupState(KernelBackup.info(), loaded = true)
+            _message.value = if (ok) "Kernel ${installedLabel()} backed up" else "Backup failed"
+        }
+    }
+
+    fun restoreBackup() {
+        viewModelScope.launch {
+            _backup.update { it.copy(busy = true) }
+            val ok = KernelBackup.restore()
+            _backup.update { it.copy(busy = false, restored = ok) }
+            if (!ok) _message.value = "Restore failed: the backup did not pass its check, nothing was written"
+        }
     }
 
     // ---- Tuning ----
@@ -256,9 +433,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun flashOta(r: KernelOta.Release, zip: File) {
         otaJob = viewModelScope.launch {
             _ota.value = OtaState.Flashing(r)
-            val res = KernelOta.flash(zip)
+            val res = KernelOta.flash(zip, installedLabel())
             zip.delete()
             _ota.value = OtaState.Flashed(r, res.ok, res.log)
+            loadBackup()
+        }
+    }
+
+    fun loadHistory() {
+        viewModelScope.launch {
+            _historyFailed.value = false
+            runCatching { KernelOta.history() }
+                .onSuccess { _history.value = it }
+                .onFailure { _historyFailed.value = true }
         }
     }
 

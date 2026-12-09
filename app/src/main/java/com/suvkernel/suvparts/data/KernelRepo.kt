@@ -60,6 +60,8 @@ object KernelRepo {
             usbPowerUw = l(Nodes.USB_POWER),
             usbType = SysFs.selected(v[Nodes.USB_TYPE]),
             inputSuspended = s(Nodes.INPUT_SUSPEND) == "1",
+            powerSupported = v[Nodes.USB_POWER] != null && v[Nodes.BATT_POWER] != null,
+            inputSuspendSupported = v[Nodes.INPUT_SUSPEND] != null,
             cpus = Nodes.CPU_POLICIES.map { (p, name) ->
                 CpuCluster(
                     p, name, curKhz = l(Nodes.cpu(p, "scaling_cur_freq")),

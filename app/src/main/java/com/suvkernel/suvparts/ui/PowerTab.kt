@@ -5,6 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,6 +33,7 @@ fun powerTab(vm: MainViewModel): LazyListScope.() -> Unit = {
     }
     item { LivePowerPanel(snapOf(vm)) }
     item { SectionLabel(1, stringResource(R.string.sec_charging)) }
+    item { ChargeGraphPanel(vm) }
     item { ChargeLimitPanel(snapOf(vm), vm.lastChargeLimit, vm::setChargeLimitOn, vm::setChargeLimit) }
     item { ChargerInputPanel(snapOf(vm), vm::setInputSuspend) }
     item { SectionLabel(2, stringResource(R.string.sec_battery)) }
@@ -43,6 +51,7 @@ private fun LivePowerPanel(s: Snapshot) {
         val watts = if (charging && s.usbPowerUw > 0) s.usbPowerUw else abs(s.battPowerUw)
         BigNumber(fmt("%.1f", watts / 1e6), "W", if (charging) Ink.Lime else Ink.Text)
         Hint(stringResource(if (charging) R.string.power_hint_charging else R.string.power_hint_battery))
+        if (!s.powerSupported) NotInBuild(stringResource(R.string.missing_power))
         if (charging) {
             Reading(stringResource(R.string.power_input),
                 if (s.usbCurrentUa > 0) fmt("%.2f V · %.2f A", s.usbVoltageUv / 1e6, s.usbCurrentUa / 1e6)
@@ -60,11 +69,11 @@ private fun LivePowerPanel(s: Snapshot) {
 private fun ChargeLimitPanel(s: Snapshot, lastLimit: Int, onToggle: (Boolean) -> Unit, onLimit: (Int) -> Unit) {
     Panel(stringResource(R.string.charge_limit_title),
         explain(R.string.ex_charge_limit, R.string.ex_charge_limit_when, R.string.ex_charge_limit_default)) {
-        SwitchRow(
-            stringResource(R.string.charge_limit_switch),
-            if (s.chargeLimitSupported) null else stringResource(R.string.charge_limit_unsupported),
-            checked = s.chargeLimitOn, enabled = s.chargeLimitSupported, onChange = onToggle,
-        )
+        if (!s.chargeLimitSupported) {
+            NotInBuild(stringResource(R.string.missing_charge_limit))
+            return@Panel
+        }
+        SwitchRow(stringResource(R.string.charge_limit_switch), null, checked = s.chargeLimitOn, onChange = onToggle)
         val limit = if (s.chargeLimitOn) s.chargeEnd else lastLimit
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Meter(s.capacity / 100f, if (s.usbOnline) Ink.Lime else Ink.Sky,
@@ -90,6 +99,10 @@ private fun ChargeLimitPanel(s: Snapshot, lastLimit: Int, onToggle: (Boolean) ->
 @Composable
 private fun ChargerInputPanel(s: Snapshot, onChange: (Boolean) -> Unit) {
     Panel(stringResource(R.string.input_title), explain(R.string.ex_input, R.string.ex_input_when, R.string.ex_input_default)) {
+        if (!s.inputSuspendSupported) {
+            NotInBuild(stringResource(R.string.missing_input))
+            return@Panel
+        }
         SwitchRow(stringResource(R.string.input_switch),
             stringResource(if (s.inputSuspended) R.string.input_on_hint else R.string.input_off_hint),
             checked = s.inputSuspended, onChange = onChange)
@@ -107,5 +120,26 @@ private fun HealthPanel(s: Snapshot) {
             fmt("%d / %d mAh", s.chargeFullUah / 1000, s.chargeFullDesignUah / 1000))
         Reading(stringResource(R.string.health_cycles), s.cycles.toString())
         Reading(stringResource(R.string.health_state), s.health.ifEmpty { "-" })
+    }
+}
+
+/** How often the graph re-reads the charge log while the tab is open */
+private const val GRAPH_REFRESH_MS = 10_000L
+
+@Composable
+private fun ChargeGraphPanel(vm: MainViewModel) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Only while the app is on screen
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) {
+            vm.loadCharge()
+            delay(GRAPH_REFRESH_MS)
+        } }
+    }
+    val samples by vm.charge.collectAsStateWithLifecycle()
+    val s = snapOf(vm)
+    Panel(stringResource(if (s.usbOnline) R.string.graph_title_now else R.string.graph_title_last),
+        explain(R.string.ex_graph, R.string.ex_graph_when), accent = s.usbOnline) {
+        ChargeSession(samples, live = s.usbOnline, target = if (s.chargeLimitOn) s.chargeEnd else KernelRepo.CHARGE_LIMIT_OFF)
     }
 }

@@ -101,6 +101,7 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
         }
 
         SectionLabel(5, stringResource(R.string.sec_tools))
+        ToolRow(stringResource(R.string.apps_title), stringResource(R.string.apps_hint)) { open(Tool.Apps) }
         ToolRow(stringResource(R.string.nodes_title), stringResource(R.string.nodes_hint)) { open(Tool.Files) }
         ToolRow(stringResource(R.string.log_title), stringResource(R.string.log_hint)) { open(Tool.Log) }
         Panel(stringResource(R.string.saved_title), explain(R.string.ex_saved)) {
@@ -161,14 +162,18 @@ private fun MemoryPanels(t: Tuning, apply: (Map<String, String>) -> Unit) {
     Panel(stringResource(R.string.vm_page_cluster), explain(R.string.ex_page_cluster, default = R.string.ex_page_cluster_default)) {
         Chips(PAGE_CLUSTER_RANGE.toList(), t.pageCluster, { (1 shl it).let { n -> if (n == 1) "1 page" else "$n pages" } }) { apply(KernelRepo.pageCluster(it)) }
     }
-    if (t.mglruSupported) {
-        Panel(stringResource(R.string.vm_mglru), explain(R.string.ex_mglru, default = R.string.ex_mglru_default)) {
+    Panel(stringResource(R.string.vm_mglru), explain(R.string.ex_mglru, default = R.string.ex_mglru_default)) {
+        if (t.mglruSupported) {
             SwitchRow(stringResource(R.string.vm_mglru_switch), null, t.mglruOn) { apply(KernelRepo.mglru(it)) }
+        } else {
+            NotInBuild(stringResource(R.string.missing_mglru))
         }
     }
-    if (t.thpChoices.isNotEmpty()) {
-        Panel(stringResource(R.string.vm_thp), explain(R.string.ex_thp, default = R.string.ex_thp_default)) {
+    Panel(stringResource(R.string.vm_thp), explain(R.string.ex_thp, default = R.string.ex_thp_default)) {
+        if (t.thpChoices.isNotEmpty()) {
             Chips(t.thpChoices, t.thp, { it }) { apply(KernelRepo.thp(it)) }
+        } else {
+            NotInBuild(stringResource(R.string.missing_thp))
         }
     }
     Panel(stringResource(R.string.vm_cache_title), explain(R.string.ex_vfs, default = R.string.ex_vfs_default)) {

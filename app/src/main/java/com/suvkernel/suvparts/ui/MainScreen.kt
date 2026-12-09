@@ -75,7 +75,7 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 }
 
 /** Full-screen tools opened from the Tune tab */
-enum class Tool { None, Files, Log }
+enum class Tool { None, Files, Log, Apps }
 
 @Composable
 fun MainScreen(vm: MainViewModel = viewModel()) {
@@ -140,6 +140,7 @@ private fun Tabs(vm: MainViewModel) {
     when (tool) {
         Tool.Files -> { NodeEditor(vm, onClose = { tool = Tool.None }); return }
         Tool.Log -> { KernelLogScreen(vm, onClose = { tool = Tool.None }); return }
+        Tool.Apps -> { AppsScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.None -> Unit
     }
 

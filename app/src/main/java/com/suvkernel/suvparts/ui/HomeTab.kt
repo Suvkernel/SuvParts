@@ -20,7 +20,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.suvkernel.suvparts.R
+import com.suvkernel.suvparts.data.Nodes
 import com.suvkernel.suvparts.data.Snapshot
+import com.suvkernel.suvparts.data.Thermal
+import com.suvkernel.suvparts.data.Thermal.Held
+import com.suvkernel.suvparts.data.Thermal.Part
+import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.abs
 
 private const val KB_PER_GB = 1048576.0
@@ -43,9 +51,11 @@ fun homeTab(vm: MainViewModel): LazyListScope.() -> Unit = {
         ScreenHeader(stringResource(R.string.home_title),
             "${s.kernelRelease.substringBefore('-')} · #${s.buildNumber ?: "?"} · up ${duration(s.uptimeSec)}")
     }
+    item { SafetyBanner(vm) }
     item { HeroPanel(snapOf(vm)) }
     item { SectionLabel(1, stringResource(R.string.sec_processor)) }
     item { ProcessorPanel(snapOf(vm)) }
+    item { HeatPanel(vm) }
     item { SectionLabel(2, stringResource(R.string.sec_sleep)) }
     item { SleepPanel(vm) }
     item { SectionLabel(3, stringResource(R.string.sec_memory)) }
@@ -155,4 +165,96 @@ private fun MemoryPanel(s: Snapshot) {
                 fmt("%.1fx smaller", s.zramOrigBytes.toDouble() / s.zramComprBytes), Ink.Lime)
         }
     }
+}
+
+/** Shown when boot safety held the saved settings back */
+@Composable
+private fun SafetyBanner(vm: MainViewModel) {
+    val tripped by vm.safetyTripped.collectAsStateWithLifecycle()
+    if (!tripped) return
+    Panel(stringResource(R.string.safety_title), accent = true) {
+        Tag(stringResource(R.string.safety_tag), Ink.Amber)
+        Hint(stringResource(R.string.safety_body), Ink.Text)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionButton(stringResource(R.string.safety_clear), onClick = vm::safetyClear)
+            ActionButton(stringResource(R.string.safety_apply), primary = false, onClick = vm::safetyApplyAgain)
+        }
+    }
+}
+
+/** Heat is checked less often than clocks; zones change slowly */
+private const val HEAT_REFRESH_MS = 3000L
+/** Over this a part counts as warm, over the next as hot */
+private const val WARM_C = 42f
+private const val HOT_C = 50f
+private const val HEAT_SPOTS_SHOWN = 6
+
+@Composable
+private fun HeatPanel(vm: MainViewModel) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Only while the app is on screen
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) {
+            vm.loadThermal()
+            delay(HEAT_REFRESH_MS)
+        } }
+    }
+    val state by vm.thermal.collectAsStateWithLifecycle()
+    val st = state ?: return
+    val limits = st.limits.groupBy { it.what }
+    // A cap the user did not set comes from the ROM's own thermal or performance service
+    val saved = vm.savedPaths
+    val romCaps = snapOf(vm).cpus.filter { c ->
+        c.maxKhz in 1 until c.topKhz && Nodes.cpu(c.policy, "scaling_max_freq") !in saved
+    }
+    Panel(stringResource(R.string.heat_title), explain(R.string.ex_heat, R.string.ex_heat_when),
+        accent = limits.isNotEmpty() || romCaps.isNotEmpty()) {
+        romCaps.forEach { c ->
+            Reading(stringResource(R.string.heat_rom_cap, c.name), fmt("%s / %s", ghz(c.maxKhz), ghz(c.topKhz)), Ink.Amber)
+        }
+        if (romCaps.isNotEmpty()) Hint(stringResource(R.string.heat_rom_cap_hint))
+        if (limits.isEmpty()) {
+            Tag(stringResource(R.string.heat_none_tag), Ink.Lime)
+            Hint(stringResource(R.string.heat_none))
+        } else {
+            Tag(stringResource(R.string.heat_held_tag), Ink.Amber)
+            limits.forEach { (what, l) ->
+                val worst = l.maxBy { it.level.toFloat() / it.max }
+                Reading(heldText(what, l), fmt("%d / %d", worst.level, worst.max), Ink.Amber)
+            }
+        }
+        st.spots.take(HEAT_SPOTS_SHOWN).forEach { s ->
+            Reading(partText(s.part), fmt("%.1f °C", s.tempC), when {
+                s.tempC >= HOT_C -> Ink.Coral
+                s.tempC >= WARM_C -> Ink.Amber
+                else -> Ink.Text
+            })
+        }
+    }
+}
+
+@Composable
+private fun partText(p: Part) = stringResource(when (p) {
+    Part.Cpu -> R.string.part_cpu
+    Part.Gpu -> R.string.part_gpu
+    Part.Battery -> R.string.part_battery
+    Part.Charger -> R.string.part_charger
+    Part.Skin -> R.string.part_skin
+    Part.Memory -> R.string.part_memory
+    Part.Modem -> R.string.part_modem
+    Part.Camera -> R.string.part_camera
+    Part.WiFi -> R.string.part_wifi
+})
+
+@Composable
+private fun heldText(h: Held, l: List<Thermal.Limit>) = when (h) {
+    Held.LittleCores -> stringResource(R.string.held_little)
+    Held.BigCores -> stringResource(R.string.held_big)
+    Held.PrimeCore -> stringResource(R.string.held_prime)
+    Held.CoresOff -> stringResource(R.string.held_cores_off, l.joinToString(", ") { it.detail })
+    Held.Gpu -> stringResource(R.string.held_gpu)
+    Held.Charging -> stringResource(R.string.held_charging)
+    Held.Modem -> stringResource(R.string.held_modem)
+    Held.Storage -> stringResource(R.string.held_storage)
+    Held.AiEngine -> stringResource(R.string.held_ai)
 }

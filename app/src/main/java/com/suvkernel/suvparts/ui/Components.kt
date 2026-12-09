@@ -338,6 +338,22 @@ fun ActionButton(text: String, primary: Boolean = true, enabled: Boolean = true,
     }
 }
 
+/**
+ * Shown in place of a control the running kernel build does not have, so the
+ * user knows it is the kernel and not the app, and what to do about it.
+ */
+@Composable
+fun NotInBuild(why: String) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.Coral.copy(alpha = 0.08f))
+            .border(1.dp, Ink.Coral.copy(alpha = 0.3f), RoundedCornerShape(14.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Tag(stringResource(R.string.missing_tag), Ink.Coral)
+        Text(why, style = MaterialTheme.typography.bodySmall, color = Ink.Text)
+    }
+}
+
 /** Small coloured status tag, like "LIVE" or "ON" */
 @Composable
 fun Tag(text: String, color: Color = Ink.Lime) {

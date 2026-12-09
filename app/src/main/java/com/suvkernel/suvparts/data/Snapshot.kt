@@ -41,6 +41,9 @@ data class Snapshot(
     val usbPowerUw: Long = 0,
     val usbType: String = "",
     val inputSuspended: Boolean = false,
+    /** Real watts from power_now; older Suvkernel builds do not have it */
+    val powerSupported: Boolean = false,
+    val inputSuspendSupported: Boolean = false,
     val cpus: List<CpuCluster> = emptyList(),
     val gpuModel: String = "",
     val gpuClockHz: Long = 0,

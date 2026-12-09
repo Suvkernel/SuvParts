@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.suvkernel.suvparts.data.ChargeLog
 import com.suvkernel.suvparts.data.Detect
 import com.suvkernel.suvparts.data.KernelRepo
 import com.suvkernel.suvparts.data.Prefs
@@ -27,6 +28,15 @@ class BootReceiver : BroadcastReceiver() {
                 if (Detect.check() != Detect.Result.Ok) {
                     Log.w(TAG, "Not Suvkernel, nothing applied")
                     return@launch
+                }
+                ChargeLog.ensureRunning()
+                when (BootSafety.decide(context, prefs)) {
+                    BootSafety.Decision.AlreadyApplied -> return@launch
+                    BootSafety.Decision.Skip -> {
+                        Log.w(TAG, "Boot safety is holding the saved settings back")
+                        return@launch
+                    }
+                    BootSafety.Decision.Apply -> Unit
                 }
                 prefs.dcThreshold?.let { KernelRepo.setDcThreshold(it) }
                 prefs.dcDimming?.let { KernelRepo.setDcDimming(it) }
