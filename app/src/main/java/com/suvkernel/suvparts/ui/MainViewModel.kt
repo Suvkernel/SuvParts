@@ -3,7 +3,9 @@ package com.suvkernel.suvparts.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.os.SystemClock
 import com.suvkernel.suvparts.data.Detect
+import com.suvkernel.suvparts.data.Insights
 import com.suvkernel.suvparts.data.KernelRepo
 import com.suvkernel.suvparts.data.Nodes
 import com.suvkernel.suvparts.data.Prefs
@@ -68,6 +70,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _wakeups = MutableStateFlow<List<Insights.Wakeup>>(emptyList())
+    val wakeups: StateFlow<List<Insights.Wakeup>> = _wakeups.asStateFlow()
+
+    private val _log = MutableStateFlow<List<String>>(emptyList())
+    val log: StateFlow<List<String>> = _log.asStateFlow()
+
+    /** Share of the time since boot spent in deep sleep (0..1) */
+    val deepSleepShare: Float
+        get() {
+            val total = SystemClock.elapsedRealtime()
+            val awake = SystemClock.uptimeMillis()
+            return if (total > 0) (total - awake).toFloat() / total else 0f
+        }
+
     val lastChargeLimit get() = prefs.lastChargeLimit
     val savedCount get() = prefs.savedNodes.size
 
@@ -120,17 +136,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setInputSuspend(on: Boolean) = launchThen(live = true) { KernelRepo.setInputSuspend(on) }
+
+    fun loadWakeups() {
+        viewModelScope.launch { _wakeups.value = Insights.topWakeups() }
+    }
+
+    fun loadLog() {
+        viewModelScope.launch { _log.value = Insights.kernelLog() }
+    }
+
     // ---- Tuning ----
 
-    /** Writes the files, keeps the ones that took for boot, and re-reads the tab */
-    fun apply(values: Map<String, String>) = launchThen(tuning = true) {
-        val done = KernelRepo.writeAll(values)
-        prefs.saveNodes(done)
-        _message.value = when {
-            done.isEmpty() -> "The kernel refused that value"
-            done.size < values.size -> "Set on ${done.size} of ${values.size} files"
-            else -> null
-        }
+    fun applyProfile(p: KernelRepo.Profile) {
+        val t = _tuning.value ?: return
+        apply(KernelRepo.profile(p, t), "${p.name} profile applied")
+    }
+
+    /**
+     * Writes the files, keeps the ones that took for boot, and re-reads the tab.
+     * Some files may be missing (not every phone has all six UFS LUNs), so only
+     * a change that took nowhere counts as refused.
+     */
+    fun apply(values: Map<String, String>, done: String? = null) = launchThen(tuning = true) {
+        val ok = KernelRepo.writeAll(values)
+        prefs.saveNodes(ok)
+        _message.value = if (ok.isEmpty()) "The kernel refused that value" else done
     }
 
     fun clearSaved() {

@@ -8,6 +8,8 @@ data class CpuCluster(
     val governors: List<String> = emptyList(),
     val minKhz: Long = 0,
     val maxKhz: Long = 0,
+    /** Fastest the hardware can go, whatever the current cap */
+    val topKhz: Long = 0,
     val freqsKhz: List<Long> = emptyList(),
 )
 
@@ -38,6 +40,7 @@ data class Snapshot(
     val usbCurrentUa: Long = 0,
     val usbPowerUw: Long = 0,
     val usbType: String = "",
+    val inputSuspended: Boolean = false,
     val cpus: List<CpuCluster> = emptyList(),
     val gpuModel: String = "",
     val gpuClockHz: Long = 0,
@@ -75,6 +78,9 @@ data class Tuning(
     val tcp: String = "",
     val tcpChoices: List<String> = emptyList(),
     val energyAware: Boolean = false,
+    val pageCluster: Int = 0,
+    val thp: String = "",
+    val thpChoices: List<String> = emptyList(),
     val zramAlgo: String = "",
     val zramSizeBytes: Long = 0,
 )

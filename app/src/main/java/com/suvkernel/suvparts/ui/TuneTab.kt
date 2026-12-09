@@ -1,0 +1,194 @@
+package com.suvkernel.suvparts.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.suvkernel.suvparts.R
+import com.suvkernel.suvparts.data.KernelRepo
+import com.suvkernel.suvparts.data.KernelRepo.Profile
+import com.suvkernel.suvparts.data.Tuning
+
+private val READ_AHEAD_CHOICES_KB = listOf(128, 256, 512, 1024, 2048)
+private const val SWAPPINESS_MAX = 200
+private const val SWAPPINESS_STEP = 10
+private val VFS_PRESSURE_RANGE = 50..200
+private const val VFS_PRESSURE_STEP = 10
+private val DIRTY_RATIO_RANGE = 5..50
+private const val DIRTY_RATIO_STEP = 5
+private val PAGE_CLUSTER_RANGE = 0..3
+private const val BYTES_PER_GB = 1073741824.0
+
+fun tuneTab(vm: MainViewModel, open: (Tool) -> Unit): LazyListScope.() -> Unit = {
+    item { ScreenHeader(stringResource(R.string.tab_tuning), stringResource(R.string.tune_sub)) }
+    item { TuneBody(vm, open) }
+}
+
+@Composable
+private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
+    LaunchedEffect(Unit) { vm.loadTuning() }
+    val tuning by vm.tuning.collectAsStateWithLifecycle()
+    val t = tuning
+    if (t == null) {
+        CircularProgressIndicator(color = Ink.Lime)
+        return
+    }
+    val apply: (Map<String, String>) -> Unit = { vm.apply(it) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Hint(stringResource(R.string.tuning_hint))
+        ProfilesPanel(vm::applyProfile)
+
+        SectionLabel(1, stringResource(R.string.sec_processor))
+        t.cpus.forEach { c ->
+            Panel(c.name, if (c.policy == 0) explain(R.string.ex_cpu, R.string.ex_cpu_when, R.string.ex_cpu_default) else null) {
+                Choice(stringResource(R.string.cpu_governor), c.governor, c.governors, { it }) {
+                    apply(KernelRepo.cpuGovernor(c.policy, it))
+                }
+                PickerRow(stringResource(R.string.cpu_max), c.maxKhz, c.freqsKhz.filter { it >= c.minKhz }, ::mhz) {
+                    apply(KernelRepo.cpuMax(c.policy, it))
+                }
+                PickerRow(stringResource(R.string.cpu_min), c.minKhz, c.freqsKhz.filter { it <= c.maxKhz }, ::mhz) {
+                    apply(KernelRepo.cpuMin(c.policy, it))
+                }
+            }
+        }
+        Panel(stringResource(R.string.sched_eas), explain(R.string.ex_eas, default = R.string.ex_eas_default)) {
+            SwitchRow(stringResource(R.string.sched_eas_switch), null, t.energyAware) {
+                apply(KernelRepo.energyAware(it))
+            }
+        }
+
+        SectionLabel(2, stringResource(R.string.sec_graphics))
+        GpuPanel(t, apply)
+
+        SectionLabel(3, stringResource(R.string.sec_memory))
+        MemoryPanels(t, apply)
+
+        SectionLabel(4, stringResource(R.string.sec_storage_net))
+        Panel(stringResource(R.string.io_scheduler), explain(R.string.ex_io, R.string.ex_io_when, R.string.ex_io_default)) {
+            Chips(t.ioSchedulers, t.ioScheduler, { it }) { apply(KernelRepo.ioScheduler(it)) }
+        }
+        Panel(stringResource(R.string.io_read_ahead), explain(R.string.ex_ra, default = R.string.ex_ra_default)) {
+            Chips((READ_AHEAD_CHOICES_KB + t.readAheadKb).distinct().sorted(), t.readAheadKb, { "$it KB" }) {
+                apply(KernelRepo.readAhead(it))
+            }
+        }
+        Panel(stringResource(R.string.net_tcp), explain(R.string.ex_tcp, R.string.ex_tcp_when, R.string.ex_tcp_default)) {
+            Chips(t.tcpChoices, t.tcp, { it }) { apply(KernelRepo.tcp(it)) }
+        }
+
+        SectionLabel(5, stringResource(R.string.sec_tools))
+        ToolRow(stringResource(R.string.nodes_title), stringResource(R.string.nodes_hint)) { open(Tool.Files) }
+        ToolRow(stringResource(R.string.log_title), stringResource(R.string.log_hint)) { open(Tool.Log) }
+        Panel(stringResource(R.string.saved_title), explain(R.string.ex_saved)) {
+            Hint(pluralStringResource(R.plurals.saved_hint, vm.savedCount, vm.savedCount))
+            ActionButton(stringResource(R.string.saved_clear), primary = false, onClick = vm::clearSaved)
+        }
+    }
+}
+
+@Composable
+private fun ProfilesPanel(onPick: (Profile) -> Unit) {
+    Panel(stringResource(R.string.profiles_title), explain(R.string.ex_profiles, R.string.ex_profiles_when), accent = true) {
+        // Same height for all three, whatever the text length
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileTile(Profile.Battery, stringResource(R.string.profile_battery), stringResource(R.string.profile_battery_hint), onPick)
+            ProfileTile(Profile.Balanced, stringResource(R.string.profile_balanced), stringResource(R.string.profile_balanced_hint), onPick)
+            ProfileTile(Profile.Gaming, stringResource(R.string.profile_gaming), stringResource(R.string.profile_gaming_hint), onPick)
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.ProfileTile(
+    p: Profile, name: String, hint: String, onPick: (Profile) -> Unit,
+) {
+    val color = when (p) { Profile.Battery -> Ink.Sky; Profile.Balanced -> Ink.Lime; Profile.Gaming -> Ink.Amber }
+    Column(
+        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Ink.Raised)
+            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .clickable { onPick(p) }.padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(name, fontWeight = FontWeight.Bold, color = color)
+        Text(hint, fontSize = 11.sp, color = Ink.Muted, lineHeight = 14.sp)
+    }
+}
+
+@Composable
+private fun GpuPanel(t: Tuning, apply: (Map<String, String>) -> Unit) {
+    Panel(stringResource(R.string.gpu), explain(R.string.ex_gpu, R.string.ex_gpu_when, R.string.ex_gpu_default)) {
+        Reading(stringResource(R.string.cpu_governor), t.gpuGovernor.ifEmpty { "-" })
+        val levels = t.gpuFreqsHz.indices.toList()
+        fun label(level: Int) = t.gpuFreqsHz.getOrNull(level)?.let { fmt("%d MHz", it / 1_000_000) } ?: "-"
+        Text(stringResource(R.string.cpu_max), style = MaterialTheme.typography.bodyLarge)
+        Chips(levels.filter { it <= t.gpuMinLevel }, t.gpuMaxLevel, ::label) { apply(KernelRepo.gpuMaxLevel(it)) }
+        Text(stringResource(R.string.cpu_min), style = MaterialTheme.typography.bodyLarge)
+        Chips(levels.filter { it >= t.gpuMaxLevel }, t.gpuMinLevel, ::label) { apply(KernelRepo.gpuMinLevel(it)) }
+    }
+}
+
+@Composable
+private fun MemoryPanels(t: Tuning, apply: (Map<String, String>) -> Unit) {
+    Panel(stringResource(R.string.vm_swappiness_title), explain(R.string.ex_swappiness, R.string.ex_swappiness_when, R.string.ex_swappiness_default)) {
+        Reading(stringResource(R.string.memory_zram_size), fmt("%.1f GB · %s", t.zramSizeBytes / BYTES_PER_GB, t.zramAlgo))
+        StepSlider(stringResource(R.string.vm_swappiness_title), t.swappiness, 0..SWAPPINESS_MAX, SWAPPINESS_STEP,
+            { "$it" }) { apply(KernelRepo.swappiness(it)) }
+    }
+    Panel(stringResource(R.string.vm_page_cluster), explain(R.string.ex_page_cluster, default = R.string.ex_page_cluster_default)) {
+        Chips(PAGE_CLUSTER_RANGE.toList(), t.pageCluster, { (1 shl it).let { n -> if (n == 1) "1 page" else "$n pages" } }) { apply(KernelRepo.pageCluster(it)) }
+    }
+    if (t.mglruSupported) {
+        Panel(stringResource(R.string.vm_mglru), explain(R.string.ex_mglru, default = R.string.ex_mglru_default)) {
+            SwitchRow(stringResource(R.string.vm_mglru_switch), null, t.mglruOn) { apply(KernelRepo.mglru(it)) }
+        }
+    }
+    if (t.thpChoices.isNotEmpty()) {
+        Panel(stringResource(R.string.vm_thp), explain(R.string.ex_thp, default = R.string.ex_thp_default)) {
+            Chips(t.thpChoices, t.thp, { it }) { apply(KernelRepo.thp(it)) }
+        }
+    }
+    Panel(stringResource(R.string.vm_cache_title), explain(R.string.ex_vfs, default = R.string.ex_vfs_default)) {
+        StepSlider(stringResource(R.string.vm_vfs), t.vfsCachePressure, VFS_PRESSURE_RANGE, VFS_PRESSURE_STEP,
+            { "$it" }) { apply(KernelRepo.vfsCachePressure(it)) }
+        StepSlider(stringResource(R.string.vm_dirty), t.dirtyRatio, DIRTY_RATIO_RANGE, DIRTY_RATIO_STEP,
+            { "$it%" }) { apply(KernelRepo.dirtyRatio(it)) }
+    }
+}
+
+@Composable
+private fun ToolRow(title: String, hint: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Ink.Panel)
+            .border(1.dp, Ink.Line, RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(18.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Hint(hint)
+        }
+        Text("→", fontFamily = Mono, color = Ink.Lime, fontSize = 20.sp)
+    }
+}

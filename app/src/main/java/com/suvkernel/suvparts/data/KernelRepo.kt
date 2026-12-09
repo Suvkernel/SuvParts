@@ -9,7 +9,9 @@ object KernelRepo {
     const val DC_THRESHOLD_MIN = 200
     const val DC_THRESHOLD_MAX = 800
 
-    private val cpuLiveFiles = Nodes.CPU_POLICIES.map { (p, _) -> Nodes.cpu(p, "scaling_cur_freq") }
+    private val cpuLiveFiles = Nodes.CPU_POLICIES.flatMap { (p, _) ->
+        listOf(Nodes.cpu(p, "scaling_cur_freq"), Nodes.cpu(p, "scaling_max_freq"), Nodes.cpu(p, "cpuinfo_max_freq"))
+    }
 
     private val liveFiles = listOf(
         Nodes.OSRELEASE, Nodes.VERSION, Nodes.UPTIME, Nodes.MEMINFO,
@@ -17,7 +19,7 @@ object KernelRepo {
         Nodes.CAPACITY, Nodes.STATUS, Nodes.BATT_CURRENT, Nodes.BATT_VOLTAGE, Nodes.BATT_POWER,
         Nodes.BATT_TEMP, Nodes.BOARD_TEMP, Nodes.CYCLES, Nodes.CHARGE_FULL, Nodes.CHARGE_FULL_DESIGN,
         Nodes.HEALTH, Nodes.USB_ONLINE, Nodes.USB_VOLTAGE, Nodes.USB_CURRENT, Nodes.USB_POWER,
-        Nodes.USB_TYPE, Nodes.GPU_MODEL, Nodes.GPU_CLOCK, Nodes.GPU_BUSY,
+        Nodes.USB_TYPE, Nodes.INPUT_SUSPEND, Nodes.GPU_MODEL, Nodes.GPU_CLOCK, Nodes.GPU_BUSY,
         Nodes.ZRAM_ALGO, Nodes.ZRAM_RECOMP, Nodes.ZRAM_MM_STAT,
     ) + cpuLiveFiles
 
@@ -57,8 +59,13 @@ object KernelRepo {
             usbCurrentUa = l(Nodes.USB_CURRENT),
             usbPowerUw = l(Nodes.USB_POWER),
             usbType = SysFs.selected(v[Nodes.USB_TYPE]),
+            inputSuspended = s(Nodes.INPUT_SUSPEND) == "1",
             cpus = Nodes.CPU_POLICIES.map { (p, name) ->
-                CpuCluster(p, name, curKhz = l(Nodes.cpu(p, "scaling_cur_freq")))
+                CpuCluster(
+                    p, name, curKhz = l(Nodes.cpu(p, "scaling_cur_freq")),
+                    maxKhz = l(Nodes.cpu(p, "scaling_max_freq")),
+                    topKhz = l(Nodes.cpu(p, "cpuinfo_max_freq")),
+                )
             },
             gpuModel = s(Nodes.GPU_MODEL),
             gpuClockHz = l(Nodes.GPU_CLOCK),
@@ -80,7 +87,7 @@ object KernelRepo {
         Nodes.SWAPPINESS, Nodes.VFS_CACHE_PRESSURE, Nodes.DIRTY_RATIO, Nodes.MGLRU,
         Nodes.ioScheduler(Nodes.BLOCK_DEVICES.first()), Nodes.readAhead(Nodes.BLOCK_DEVICES.first()),
         Nodes.TCP_CONGESTION, Nodes.TCP_AVAILABLE, Nodes.SCHED_ENERGY_AWARE,
-        Nodes.ZRAM_ALGO, Nodes.ZRAM_SIZE,
+        Nodes.ZRAM_ALGO, Nodes.ZRAM_SIZE, Nodes.PAGE_CLUSTER, Nodes.THP,
     )
 
     suspend fun tuning(): Tuning? {
@@ -117,6 +124,9 @@ object KernelRepo {
             tcp = s(Nodes.TCP_CONGESTION),
             tcpChoices = SysFs.choices(v[Nodes.TCP_AVAILABLE]),
             energyAware = s(Nodes.SCHED_ENERGY_AWARE) == "1",
+            pageCluster = i(Nodes.PAGE_CLUSTER),
+            thp = SysFs.selected(v[Nodes.THP]),
+            thpChoices = SysFs.choices(v[Nodes.THP]),
             zramAlgo = SysFs.selected(v[Nodes.ZRAM_ALGO]),
             zramSizeBytes = s(Nodes.ZRAM_SIZE).toLongOrNull() ?: 0,
         )
@@ -156,6 +166,56 @@ object KernelRepo {
     fun readAhead(kb: Int) = Nodes.BLOCK_DEVICES.associate { Nodes.readAhead(it) to kb.toString() }
     fun tcp(algo: String) = mapOf(Nodes.TCP_CONGESTION to algo)
     fun energyAware(on: Boolean) = mapOf(Nodes.SCHED_ENERGY_AWARE to if (on) "1" else "0")
+    fun pageCluster(v: Int) = mapOf(Nodes.PAGE_CLUSTER to v.toString())
+    fun thp(mode: String) = mapOf(Nodes.THP to mode)
+
+    /** Not kept for boot: a phone that boots and won't charge would look broken */
+    suspend fun setInputSuspend(on: Boolean) = SysFs.write(Nodes.INPUT_SUSPEND, if (on) "1" else "0")
+
+    enum class Profile { Battery, Balanced, Gaming }
+
+    /** Share of the top frequency each profile allows, per cluster type */
+    private const val BATTERY_LITTLE_CAP = 0.85
+    private const val BATTERY_BIG_CAP = 0.70
+    private const val GAMING_LITTLE_FLOOR = 0.55
+    private const val GAMING_BIG_FLOOR = 0.45
+
+    /**
+     * Files and values for a profile, worked out from the frequencies this
+     * phone really has. Balanced is the kernel's own full range.
+     */
+    fun profile(p: Profile, t: Tuning): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        t.cpus.forEach { c ->
+            val f = c.freqsKhz
+            if (f.isEmpty()) return@forEach
+            val top = f.last()
+            val little = c.policy == 0
+            fun atMost(share: Double) = f.lastOrNull { it <= top * share } ?: f.first()
+            fun atLeast(share: Double) = f.firstOrNull { it >= top * share } ?: f.last()
+            val (min, max) = when (p) {
+                Profile.Battery -> f.first() to atMost(if (little) BATTERY_LITTLE_CAP else BATTERY_BIG_CAP)
+                Profile.Balanced -> f.first() to top
+                Profile.Gaming -> atLeast(if (little) GAMING_LITTLE_FLOOR else GAMING_BIG_FLOOR) to top
+            }
+            if ("schedutil" in c.governors) out[Nodes.cpu(c.policy, "scaling_governor")] = "schedutil"
+            // Max first so a raised min never sits above the old max
+            out[Nodes.cpu(c.policy, "scaling_max_freq")] = max.toString()
+            out[Nodes.cpu(c.policy, "scaling_min_freq")] = min.toString()
+        }
+        val levels = t.gpuFreqsHz.size
+        if (levels > 0) {
+            val slowest = levels - 1
+            val (gMax, gMin) = when (p) {
+                Profile.Battery -> minOf(1, slowest) to slowest
+                Profile.Balanced -> 0 to slowest
+                Profile.Gaming -> 0 to minOf(1, slowest)
+            }
+            out[Nodes.GPU_MAX_PWRLEVEL] = gMax.toString()
+            out[Nodes.GPU_MIN_PWRLEVEL] = gMin.toString()
+        }
+        return out
+    }
 
     /**
      * Writes each file; a LUN that does not exist is skipped. Returns the files

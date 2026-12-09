@@ -12,8 +12,8 @@ android {
         // HyperOS and AOSP ROMs that run Suvkernel are Android 14 and newer
         minSdk = 34
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildTypes {
@@ -50,4 +50,5 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.miuix.blur)
 }

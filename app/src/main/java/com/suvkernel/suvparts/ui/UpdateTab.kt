@@ -4,14 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Notes
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,75 +15,91 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.suvkernel.suvparts.R
 import com.suvkernel.suvparts.ota.KernelOta
 
-/** Release notes are long; the card shows the start and links to the full page */
+/** Release notes are long; the panel shows the start and links to the full page */
 private const val NOTES_PREVIEW_CHARS = 1500
 private const val FLASH_LOG_LINES = 12
 private const val BYTES_PER_MB = 1048576.0
 
 fun updateTab(vm: MainViewModel): LazyListScope.() -> Unit = {
-    item { UpdateCard(vm) }
-    item { NotesCard(vm) }
+    item {
+        val s = snapOf(vm)
+        ScreenHeader(stringResource(R.string.tab_update), "installed · build #${s.buildNumber ?: "?"}")
+    }
+    item { UpdatePanel(vm) }
+    item { NotesPanel(vm) }
 }
 
 @Composable
-private fun UpdateCard(vm: MainViewModel) {
+private fun Progress(fraction: Float? = null) {
+    if (fraction == null) {
+        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Ink.Lime, trackColor = Ink.Raised)
+    } else {
+        Meter(fraction)
+    }
+}
+
+@Composable
+private fun UpdatePanel(vm: MainViewModel) {
     val ota by vm.ota.collectAsStateWithLifecycle()
-    val snap by vm.snap.collectAsStateWithLifecycle()
     var confirm by rememberSaveable { mutableStateOf(false) }
 
-    SectionCard(Icons.Outlined.SystemUpdate, stringResource(R.string.ota_title)) {
-        InfoRow(stringResource(R.string.ota_installed), snap.buildNumber?.let { "#$it" } ?: "-")
+    Panel(stringResource(R.string.ota_title), explain(R.string.ex_ota, R.string.ex_ota_when), accent = ota is OtaState.Ready) {
         when (val o = ota) {
             OtaState.Idle -> {
                 Hint(stringResource(R.string.ota_hint))
-                Button(onClick = vm::checkOta) { Text(stringResource(R.string.ota_check)) }
+                ActionButton(stringResource(R.string.ota_check), onClick = vm::checkOta)
             }
             OtaState.Checking -> {
                 Hint(stringResource(R.string.ota_checking))
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Progress()
             }
             is OtaState.Failed -> {
-                Text(o.message, color = MaterialTheme.colorScheme.error)
-                Button(onClick = vm::checkOta) { Text(stringResource(R.string.retry)) }
+                Hint(o.message, Ink.Coral)
+                ActionButton(stringResource(R.string.retry), onClick = vm::checkOta)
             }
             is OtaState.Found -> {
-                InfoRow(stringResource(R.string.ota_latest), o.release.title)
-                InfoRow(stringResource(R.string.ota_size), fmt("%.1f MB", o.release.zipBytes / BYTES_PER_MB))
+                Tag(when {
+                    o.newer -> stringResource(R.string.ota_tag_new)
+                    o.older -> stringResource(R.string.ota_tag_ahead)
+                    else -> stringResource(R.string.ota_tag_current)
+                }, if (o.newer) Ink.Lime else Ink.Sky)
+                Text(o.release.title, fontSize = 18.sp)
+                Reading(stringResource(R.string.ota_size), fmt("%.1f MB", o.release.zipBytes / BYTES_PER_MB))
                 if (o.newer) {
-                    Button(onClick = { vm.downloadOta(o.release) }) {
-                        Text(stringResource(R.string.ota_download, o.release.build))
-                    }
+                    ActionButton(stringResource(R.string.ota_download, o.release.build)) { vm.downloadOta(o.release) }
                 } else {
                     Hint(stringResource(if (o.older) R.string.ota_installed_newer else R.string.ota_up_to_date))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = vm::checkOta) { Text(stringResource(R.string.ota_check)) }
+                        ActionButton(stringResource(R.string.ota_check), primary = false, onClick = vm::checkOta)
                         // Only the same build can be put back; an older one is a downgrade
-                        if (!o.older) OutlinedButton(onClick = { vm.downloadOta(o.release) }) {
-                            Text(stringResource(R.string.ota_reinstall))
+                        if (!o.older) ActionButton(stringResource(R.string.ota_reinstall), primary = false) {
+                            vm.downloadOta(o.release)
                         }
                     }
                 }
             }
             is OtaState.Downloading -> {
-                Hint(stringResource(R.string.ota_downloading, (o.progress * 100).toInt()))
-                LinearProgressIndicator(progress = { o.progress }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = vm::cancelOta) { Text(stringResource(R.string.cancel)) }
+                Reading(stringResource(R.string.ota_downloading_label), fmt("%d%%", (o.progress * 100).toInt()), Ink.Lime)
+                Progress(o.progress)
+                ActionButton(stringResource(R.string.cancel), primary = false, onClick = vm::cancelOta)
             }
             is OtaState.Ready -> {
-                Hint(stringResource(R.string.ota_ready, o.release.build))
+                Tag(stringResource(R.string.ota_tag_verified))
+                Hint(stringResource(R.string.ota_ready, o.release.build), Ink.Text)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { confirm = true }) { Text(stringResource(R.string.ota_flash)) }
-                    OutlinedButton(onClick = vm::cancelOta) { Text(stringResource(R.string.cancel)) }
+                    ActionButton(stringResource(R.string.ota_flash)) { confirm = true }
+                    ActionButton(stringResource(R.string.cancel), primary = false, onClick = vm::cancelOta)
                 }
                 if (confirm) {
                     AlertDialog(
                         onDismissRequest = { confirm = false },
+                        containerColor = Ink.Panel,
                         title = { Text(stringResource(R.string.ota_flash_confirm_title, o.release.build)) },
                         text = { Text(stringResource(R.string.ota_flash_confirm_body)) },
                         confirmButton = {
@@ -104,21 +114,17 @@ private fun UpdateCard(vm: MainViewModel) {
                 }
             }
             is OtaState.Flashing -> {
-                Hint(stringResource(R.string.ota_flashing))
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Hint(stringResource(R.string.ota_flashing), Ink.Amber)
+                Progress()
             }
             is OtaState.Flashed -> {
-                if (o.ok) {
-                    Text(stringResource(R.string.ota_flashed, o.release.build),
-                        color = MaterialTheme.colorScheme.primary)
-                } else {
-                    Text(stringResource(R.string.ota_flash_failed), color = MaterialTheme.colorScheme.error)
-                }
-                Text(o.log.takeLast(FLASH_LOG_LINES).joinToString("\n"),
-                    style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                if (o.ok) Tag(stringResource(R.string.ota_tag_flashed)) else Tag(stringResource(R.string.ota_tag_failed), Ink.Coral)
+                Hint(if (o.ok) stringResource(R.string.ota_flashed, o.release.build) else stringResource(R.string.ota_flash_failed),
+                    if (o.ok) Ink.Text else Ink.Coral)
+                Text(o.log.takeLast(FLASH_LOG_LINES).joinToString("\n"), fontFamily = Mono, fontSize = 11.sp, color = Ink.Muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (o.ok) Button(onClick = vm::reboot) { Text(stringResource(R.string.ota_reboot)) }
-                    OutlinedButton(onClick = vm::cancelOta) { Text(stringResource(R.string.ota_done)) }
+                    if (o.ok) ActionButton(stringResource(R.string.ota_reboot), onClick = vm::reboot)
+                    ActionButton(stringResource(R.string.ota_done), primary = false, onClick = vm::cancelOta)
                 }
             }
         }
@@ -126,7 +132,7 @@ private fun UpdateCard(vm: MainViewModel) {
 }
 
 @Composable
-private fun NotesCard(vm: MainViewModel) {
+private fun NotesPanel(vm: MainViewModel) {
     val ota by vm.ota.collectAsStateWithLifecycle()
     val release: KernelOta.Release = when (val o = ota) {
         is OtaState.Found -> o.release
@@ -134,10 +140,10 @@ private fun NotesCard(vm: MainViewModel) {
         is OtaState.Ready -> o.release
         else -> return
     }
-    SectionCard(Icons.Outlined.Notes, stringResource(R.string.ota_notes)) {
-        val notes = release.notes.replace(Regex("(?m)^#+\\s*"), "").trim()
-        Text(if (notes.length > NOTES_PREVIEW_CHARS) notes.take(NOTES_PREVIEW_CHARS) + "…" else notes,
-            style = MaterialTheme.typography.bodySmall)
-        Hint(release.pageUrl)
+    Panel(stringResource(R.string.ota_notes)) {
+        // Markdown shown as plain text: headings and bold marks dropped
+        val notes = release.notes.replace(Regex("(?m)^#+\\s*"), "").replace("**", "").replace("`", "").trim()
+        Hint(if (notes.length > NOTES_PREVIEW_CHARS) notes.take(NOTES_PREVIEW_CHARS) + "…" else notes, Ink.Text)
+        Hint(release.pageUrl, Ink.Lime)
     }
 }

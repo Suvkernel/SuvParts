@@ -1,23 +1,35 @@
 package com.suvkernel.suvparts.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,124 +41,319 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.suvkernel.suvparts.R
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Tick marks get crowded past this many steps; above it the slider snaps without them */
 private const val MAX_SLIDER_TICKS = 10
+/** Lists this short show as chips; longer ones open a picker */
+const val MAX_CHIP_CHOICES = 5
 private val CHOICE_LIST_MAX_HEIGHT = 420.dp
+private val PanelShape = RoundedCornerShape(22.dp)
+
+/** Big screen title with a small mono line under it */
+@Composable
+fun ScreenHeader(title: String, sub: String) {
+    Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+        Text(sub.uppercase(Locale.US), style = MaterialTheme.typography.labelSmall, color = Ink.Lime,
+            fontFamily = Mono)
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+    }
+}
+
+/** "01  POWER ————" divider that opens a group of panels */
+@Composable
+fun SectionLabel(index: Int, text: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("%02d".format(index), fontFamily = Mono, color = Ink.Faint, fontSize = 11.sp)
+        Spacer(Modifier.width(10.dp))
+        Text(text.uppercase(Locale.US), style = MaterialTheme.typography.labelSmall, color = Ink.Muted)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f).height(1.dp).background(Ink.Line))
+    }
+}
+
+/**
+ * A block of related controls. [explain] is the plain-words help that opens
+ * from the ? on the title, so nobody has to guess what a switch does.
+ */
+@Composable
+fun Panel(title: String? = null, explain: Explain? = null, accent: Boolean = false,
+          content: @Composable () -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().clip(PanelShape).background(Ink.Panel)
+            .border(BorderStroke(1.dp, if (accent) Ink.LimeDim else Ink.Line), PanelShape)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (title != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (explain != null) HelpDot(open) { open = !open }
+            }
+        }
+        if (explain != null) {
+            AnimatedVisibility(open) { ExplainBox(explain) }
+        }
+        content()
+    }
+}
+
+/** Plain-words help for one control */
+data class Explain(val what: String, val when_: String? = null, val default: String? = null)
 
 @Composable
-fun SectionCard(icon: ImageVector, title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium)
-            }
-            content()
+fun explain(what: Int, whenRes: Int? = null, default: Int? = null) = Explain(
+    stringResource(what), whenRes?.let { stringResource(it) }, default?.let { stringResource(it) },
+)
+
+@Composable
+private fun HelpDot(open: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(28.dp).clip(CircleShape)
+            .background(if (open) Ink.Lime else Ink.Raised).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (open) "×" else "?", fontFamily = Mono, fontWeight = FontWeight.Bold,
+            color = if (open) Ink.Bg else Ink.Muted, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun ExplainBox(e: Explain) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.Raised).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ExplainLine(stringResource(R.string.explain_what), e.what)
+        e.when_?.let { ExplainLine(stringResource(R.string.explain_when), it) }
+        e.default?.let { ExplainLine(stringResource(R.string.explain_default), it) }
+    }
+}
+
+@Composable
+private fun ExplainLine(label: String, text: String) {
+    Column {
+        Text(label.uppercase(Locale.US), style = MaterialTheme.typography.labelSmall, color = Ink.Lime)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
+    }
+}
+
+/** Label on the left, value on the right in mono */
+@Composable
+fun Reading(label: String, value: String, valueColor: Color = Ink.Text) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.weight(1f))
+        Text(value, fontFamily = Mono, fontSize = 14.sp, color = valueColor, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+fun Hint(text: String, color: Color = Ink.Muted, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = color, modifier = modifier)
+}
+
+/** Large readout with a small unit beside it, like "16.5 W" */
+@Composable
+fun BigNumber(value: String, unit: String, color: Color = Ink.Text) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(value, style = MaterialTheme.typography.displaySmall, color = color)
+        Spacer(Modifier.width(6.dp))
+        Text(unit, fontFamily = Mono, color = Ink.Muted, fontSize = 16.sp, modifier = Modifier.padding(bottom = 6.dp))
+    }
+}
+
+/** Thin bar for a value inside a range, with a marker for a limit when given */
+@Composable
+fun Meter(fraction: Float, color: Color = Ink.Lime, mark: Float? = null, height: Dp = 8.dp) {
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "meter")
+    Canvas(Modifier.fillMaxWidth().height(height)) {
+        val r = size.height / 2
+        drawLine(Ink.Raised, Offset(r, r), Offset(size.width - r, r), size.height, StrokeCap.Round)
+        if (f > 0f) drawLine(color, Offset(r, r), Offset(r + (size.width - 2 * r) * f, r), size.height, StrokeCap.Round)
+        mark?.let {
+            val x = r + (size.width - 2 * r) * it.coerceIn(0f, 1f)
+            drawLine(Ink.Text, Offset(x, -2f), Offset(x, size.height + 2f), 2.dp.toPx())
         }
     }
 }
 
+/** Ring gauge, used for the battery level */
 @Composable
-fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(12.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+fun Ring(fraction: Float, color: Color, size: Dp, stroke: Dp = 10.dp, center: @Composable () -> Unit) {
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "ring")
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size)) {
+            val s = Stroke(stroke.toPx(), cap = StrokeCap.Round)
+            val inset = stroke.toPx() / 2
+            val arcSize = androidx.compose.ui.geometry.Size(this.size.width - 2 * inset, this.size.height - 2 * inset)
+            drawArc(Ink.Raised, 135f, 270f, false, Offset(inset, inset), arcSize, style = s)
+            drawArc(color, 135f, 270f * f, false, Offset(inset, inset), arcSize, style = s)
+        }
+        center()
     }
-}
-
-@Composable
-fun BigValue(text: String) {
-    Text(text, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
-fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
 fun SwitchRow(title: String, summary: String?, checked: Boolean, enabled: Boolean = true,
               onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) Ink.Text else Ink.Faint)
             if (summary != null) Hint(summary)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(
+            checked = checked, onCheckedChange = onChange, enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = Ink.Lime, checkedThumbColor = Ink.Bg,
+                uncheckedTrackColor = Ink.Raised, uncheckedThumbColor = Ink.Muted,
+                uncheckedBorderColor = Ink.Line,
+            ),
+        )
     }
 }
 
 /** Slider that only reports when the finger is lifted, so each drag is one kernel write */
 @Composable
-fun StepSlider(value: Int, range: IntRange, step: Int, label: @Composable (Int) -> String,
+fun StepSlider(title: String, value: Int, range: IntRange, step: Int, display: (Int) -> String,
                onDone: (Int) -> Unit) {
     var pos by remember(value) { mutableFloatStateOf(value.toFloat()) }
     val snapped = ((pos / step).roundToInt() * step).coerceIn(range)
-    Text(label(snapped), style = MaterialTheme.typography.labelLarge)
-    Slider(
-        value = pos,
-        onValueChange = { pos = it },
-        onValueChangeFinished = { onDone(snapped) },
-        valueRange = range.first.toFloat()..range.last.toFloat(),
-        steps = ((range.last - range.first) / step - 1).takeIf { it <= MAX_SLIDER_TICKS } ?: 0,
-    )
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(display(snapped), fontFamily = Mono, color = Ink.Lime, fontSize = 15.sp)
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { onDone(snapped) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = ((range.last - range.first) / step - 1).takeIf { it <= MAX_SLIDER_TICKS } ?: 0,
+            colors = SliderDefaults.colors(
+                thumbColor = Ink.Lime, activeTrackColor = Ink.Lime, inactiveTrackColor = Ink.Raised,
+                activeTickColor = Ink.Bg, inactiveTickColor = Ink.Faint,
+            ),
+        )
+    }
 }
 
-/** A row showing the current choice; tapping it opens a list to pick another */
+/** A short list of choices laid out as chips; the selected one is filled */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> ChoiceRow(title: String, current: T, choices: List<T>, label: (T) -> String,
-                  onPick: (T) -> Unit) {
+fun <T> Chips(choices: List<T>, current: T, label: (T) -> String, onPick: (T) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { c ->
+            val on = c == current
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(if (on) Ink.Lime else Ink.Raised)
+                    .border(1.dp, if (on) Ink.Lime else Ink.Line, RoundedCornerShape(50))
+                    .clickable { if (!on) onPick(c) }.padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text(label(c), fontFamily = Mono, fontSize = 13.sp,
+                    color = if (on) Ink.Bg else Ink.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
+/** A title with chips when there are few choices, or a row that opens a picker */
+@Composable
+fun <T> Choice(title: String, current: T, choices: List<T>, label: (T) -> String, onPick: (T) -> Unit) {
+    if (choices.size in 1..MAX_CHIP_CHOICES) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Chips(choices, current, label, onPick)
+        }
+    } else {
+        PickerRow(title, current, choices, label, onPick)
+    }
+}
+
+@Composable
+fun <T> PickerRow(title: String, current: T, choices: List<T>, label: (T) -> String, onPick: (T) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = choices.isNotEmpty()) { open = true }
-            .padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = choices.isNotEmpty()) { open = true }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(label(current), style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+        Text(label(current), fontFamily = Mono, color = Ink.Lime, fontSize = 15.sp)
+        Text("  ▾", color = Ink.Muted)
     }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
+            containerColor = Ink.Panel,
             title = { Text(title) },
             text = {
                 LazyColumn(Modifier.heightIn(max = CHOICE_LIST_MAX_HEIGHT)) {
                     items(choices) { c ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { open = false; if (c != current) onPick(c) },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = c == current, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(label(c), Modifier.padding(vertical = 12.dp))
-                        }
+                        val on = c == current
+                        Text(
+                            label(c), fontFamily = Mono, fontSize = 16.sp,
+                            color = if (on) Ink.Lime else Ink.Text,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .clickable { open = false; if (!on) onPick(c) }.padding(vertical = 12.dp, horizontal = 8.dp),
+                        )
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) }
-            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** Filled and outlined buttons in the app's own shape */
+@Composable
+fun ActionButton(text: String, primary: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
+    val bg = when { !enabled -> Ink.Raised; primary -> Ink.Lime; else -> Color.Transparent }
+    Box(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(bg)
+            .border(1.dp, if (primary && enabled) Ink.Lime else Ink.Line, RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
+    ) {
+        Text(text, fontWeight = FontWeight.SemiBold,
+            color = when { !enabled -> Ink.Faint; primary -> Ink.Bg; else -> Ink.Text })
+    }
+}
+
+/** Small coloured status tag, like "LIVE" or "ON" */
+@Composable
+fun Tag(text: String, color: Color = Ink.Lime) {
+    Text(
+        text.uppercase(Locale.US), fontFamily = Mono, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+        color = color, letterSpacing = 1.sp,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+    )
 }
 
 fun fmt(pattern: String, vararg args: Any) = String.format(Locale.US, pattern, *args)
 
 fun mhz(khz: Long) = if (khz > 0) fmt("%d MHz", khz / 1000) else "-"
+
+fun ghz(khz: Long) = if (khz > 0) fmt("%.2f GHz", khz / 1e6) else "-"
 
 fun duration(sec: Long): String {
     val d = sec / 86400; val h = sec % 86400 / 3600; val m = sec % 3600 / 60

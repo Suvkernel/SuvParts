@@ -17,37 +17,25 @@
     <string name="not_suvkernel_title">Suvkernel only</string>
     <string name="not_suvkernel_body">SuvParts controls Suvkernel\'s own kernel features, and this phone runs another kernel (%1$s). Flash Suvkernel for redwood to use it.</string>
 
-    <string name="kernel_title">Kernel</string>
-    <string name="kernel_release">Release</string>
-    <string name="kernel_build">Build</string>
-    <string name="kernel_uptime">Uptime</string>
 
-    <string name="cpu_gpu_title">CPU and GPU now</string>
     <string name="gpu">GPU</string>
-    <string name="temps_title">Temperatures</string>
-    <string name="temps_board">Board</string>
 
     <string name="power_charging">Charging</string>
     <string name="power_discharging">Battery use</string>
     <string name="power_input">Charger input</string>
     <string name="power_charger">Charger type</string>
-    <string name="power_into_battery">Into the battery</string>
     <string name="power_battery">Battery</string>
     <string name="power_temp">Temperature</string>
     <string name="power_status">Status</string>
 
     <string name="charge_limit_title">Charge limit</string>
     <string name="charge_limit_switch">Stop charging early</string>
-    <string name="charge_limit_summary">The phone keeps running on the charger, but the battery stops filling at the limit. Less wear when it stays plugged in.</string>
     <string name="charge_limit_unsupported">This kernel has no charge limit.</string>
-    <string name="charge_limit_value">Stop at %1$d%%, start again at %2$d%%</string>
     <string name="charge_limit_off_hint">Charges to 100%%. Turning it on stops at %1$d%%.</string>
 
     <string name="dc_title">DC dimming</string>
     <string name="dc_switch">DC-like dimming</string>
-    <string name="dc_summary">Keeps the panel out of its flickering low range and dims the colours instead. Easier on the eyes in the dark.</string>
     <string name="dc_unsupported">This kernel has no DC dimming.</string>
-    <string name="dc_threshold_value">Works below backlight level %1$d</string>
     <string name="dc_threshold_hint">Higher starts it at a brighter level. Default 410.</string>
     <string name="dc_tile_hint">Also in Quick Settings: edit the tiles and add DC dimming.</string>
 
@@ -57,35 +45,24 @@
     <string name="health_state">State</string>
 
     <string name="memory_title">Memory</string>
-    <string name="memory_ram">RAM</string>
     <string name="memory_zram_algo">ZRAM compression</string>
     <string name="memory_zram_used">ZRAM in use</string>
     <string name="memory_zram_size">ZRAM size</string>
 
     <string name="tuning_hint">Changes apply at once and come back after every reboot. Clear them at the bottom to go back to the kernel defaults.</string>
-    <string name="cpu_title">CPU</string>
     <string name="cpu_governor">Governor</string>
     <string name="cpu_max">Max frequency</string>
     <string name="cpu_min">Min frequency</string>
-    <string name="cpu_hint">The ROM\'s power HAL can raise the min frequency for a moment during touch and app launch.</string>
     <string name="sched_eas">Energy-aware scheduling</string>
-    <string name="sched_eas_hint">Puts tasks on the cores that do them for the least power. Leave on unless testing.</string>
-    <string name="vm_swappiness">Swappiness: %1$d</string>
-    <string name="vm_swappiness_hint">Higher moves idle apps into ZRAM sooner, keeping more apps open. Default 100.</string>
-    <string name="vm_vfs">VFS cache pressure: %1$d</string>
-    <string name="vm_dirty">Dirty ratio: %1$d%%</string>
+    <string name="vm_vfs">VFS cache pressure</string>
+    <string name="vm_dirty">Dirty ratio</string>
     <string name="vm_mglru">Multi-gen LRU</string>
-    <string name="vm_mglru_hint">Newer way of picking which memory to free. Faster app switching on most phones.</string>
-    <string name="io_title">Storage</string>
     <string name="io_scheduler">I/O scheduler</string>
     <string name="io_read_ahead">Read-ahead</string>
-    <string name="net_title">Network</string>
     <string name="net_tcp">TCP congestion control</string>
-    <string name="net_tcp_hint">BBR keeps speeds up on lossy mobile and Wi-Fi links.</string>
 
     <string name="nodes_title">Kernel files</string>
     <string name="nodes_hint">See and change Suvkernel\'s kernel files directly: every control above, and any other file under /sys or /proc/sys.</string>
-    <string name="nodes_open">Open kernel files</string>
     <string name="nodes_custom_hint">Open any kernel file by its path.</string>
     <string name="nodes_custom_path">Path, like /proc/sys/vm/swappiness</string>
     <string name="nodes_open_path">Open</string>
@@ -98,21 +75,21 @@
     <string name="nodes_read_only">Only files under /sys and /proc/sys can be changed.</string>
 
     <string name="saved_title">Saved settings</string>
-    <string name="saved_hint">%1$d kernel files are set again at every boot, along with DC dimming and the charge limit.</string>
+    <plurals name="saved_hint">
+        <item quantity="one">%1$d kernel file is set again at every boot, along with DC dimming and the charge limit.</item>
+        <item quantity="other">%1$d kernel files are set again at every boot, along with DC dimming and the charge limit.</item>
+    </plurals>
     <string name="saved_clear">Clear saved settings</string>
 
     <string name="ota_title">Kernel update</string>
-    <string name="ota_installed">Installed build</string>
     <string name="ota_hint">Checks Suvkernel\'s GitHub releases. The update is checked against its SHA-256 and flashed with its own installer, like a recovery would.</string>
     <string name="ota_check">Check for updates</string>
     <string name="ota_checking">Checking GitHub…</string>
-    <string name="ota_latest">Latest release</string>
     <string name="ota_size">Size</string>
     <string name="ota_download">Download build #%1$d</string>
     <string name="ota_up_to_date">You have the latest build.</string>
     <string name="ota_reinstall">Reinstall</string>
     <string name="ota_installed_newer">This phone runs a newer build than the latest release.</string>
-    <string name="ota_downloading">Downloading… %1$d%%</string>
     <string name="ota_ready">Build #%1$d is downloaded and checked.</string>
     <string name="ota_flash">Flash</string>
     <string name="ota_flash_confirm_title">Flash build #%1$d?</string>
@@ -123,4 +100,139 @@
     <string name="ota_reboot">Reboot now</string>
     <string name="ota_done">Done</string>
     <string name="ota_notes">What\'s new</string>
+    <!-- Screens and sections -->
+    <string name="home_title">Suvkernel</string>
+    <string name="tune_sub">cpu · gpu · memory · storage</string>
+    <string name="sec_processor">Processor</string>
+    <string name="sec_sleep">Sleep</string>
+    <string name="sec_memory">Memory</string>
+    <string name="sec_charging">Charging</string>
+    <string name="sec_battery">Battery</string>
+    <string name="sec_how">How it works</string>
+    <string name="sec_graphics">Graphics</string>
+    <string name="sec_storage_net">Storage and network</string>
+    <string name="sec_tools">Tools</string>
+
+    <!-- The ? help on each panel -->
+    <string name="explain_what">What it does</string>
+    <string name="explain_when">When to change it</string>
+    <string name="explain_default">Default</string>
+
+    <string name="cpu_now_title">Right now</string>
+    <string name="cpu_now_hint">The bar is how fast each group of cores runs now. A white line is the speed cap in force right now: yours, the ROM\'s, or a thermal one when the phone is warm.</string>
+    <string name="ex_cpu_now">Your phone has 8 CPU cores in three groups. Four small Little cores do light work like scrolling and music. Three Big cores take heavier apps. One Prime core jumps in for the hardest moments, like opening an app. The GPU draws everything on screen.</string>
+
+    <string name="sleep_title">Deep sleep</string>
+    <string name="sleep_unit">% of the time since boot</string>
+    <string name="sleep_wakeups">Kept the phone awake the longest</string>
+    <string name="ex_sleep">With the screen off, the phone should fall into deep sleep, where it uses almost no power. This is how much of the time since the last reboot it spent there. The list shows what kept it awake.</string>
+    <string name="ex_sleep_when">If the number stays low on a day you barely used the phone, the top entries in the list are what drains the battery with the screen off.</string>
+
+    <string name="memory_zram_saved">Compression</string>
+    <string name="ex_memory">ZRAM is a squeezed area inside RAM. Apps you are not using are packed into it, so more of them stay open instead of reloading. The compression line shows how much smaller they got.</string>
+
+    <!-- Power -->
+    <string name="power_hint_charging">What the charger is putting in right now.</string>
+    <string name="power_hint_battery">What the phone is taking from the battery right now. Screen brightness and games move this the most.</string>
+    <string name="charge_limit_stop_at">Stop charging at</string>
+    <string name="charge_limit_resume">Charging starts again when the battery falls to %1$d%%.</string>
+    <string formatted="false" name="ex_charge_limit">Lithium batteries wear out faster when they sit full at 100%. With a limit, charging stops at the level you pick. The phone keeps running from the charger, so the battery stays put instead of filling up.</string>
+    <string name="ex_charge_limit_when">Turn it on if the phone stays plugged in for hours, like overnight or on a desk. Turn it off before a long day out when you need every percent.</string>
+    <string formatted="false" name="ex_charge_limit_default">Off. A good limit is 80%.</string>
+
+    <string name="input_title">Charger power</string>
+    <string name="input_switch">Ignore the charger</string>
+    <string name="input_on_hint">The charger is plugged in but not used. Running on battery.</string>
+    <string name="input_off_hint">The charger powers the phone and charges the battery as usual.</string>
+    <string name="input_warning">The phone will not charge until you turn this off. It also turns off after a reboot.</string>
+    <string name="ex_input">Cuts the phone off from the charger without unplugging it. The phone runs on its battery as if nothing were connected.</string>
+    <string name="ex_input_when">Useful to test battery drain with a cable attached, or to stop a slow, hot charge for a while.</string>
+    <string name="ex_input_default">Off. It is never set again at boot, so a reboot always brings charging back.</string>
+
+    <string name="health_unit">% of new capacity</string>
+    <string name="ex_health">How much charge the battery can still hold compared with when it was new. Every full charge cycle wears it a little.</string>
+    <string formatted="false" name="ex_health_when">Under about 80% the battery is worn enough that a replacement makes a real difference to battery life.</string>
+
+    <!-- Display -->
+    <string name="dc_threshold">Starts below</string>
+    <string name="ex_dc">OLED screens dim by flashing on and off very fast (PWM). At low brightness the flashes get long enough to strain some people\'s eyes. DC-like dimming keeps the panel bright enough to stay out of that range and makes the picture darker by dimming the colours instead.</string>
+    <string name="ex_dc_when">Turn it on if a dim screen gives you headaches or tired eyes at night. The level below which it works can be moved with the slider.</string>
+    <string name="ex_dc_default">Off. Threshold 410 out of 2047.</string>
+    <string name="dc_how_1">1. You lower the brightness as usual.</string>
+    <string name="dc_how_2">2. Below the threshold, the kernel keeps the panel\'s own brightness at the threshold, where it barely flickers.</string>
+    <string name="dc_how_3">3. The colours are scaled down to make up for it, so the screen still looks as dark as you asked. Night Light and colour modes keep working.</string>
+
+    <!-- Tune -->
+    <string name="profiles_title">Profiles</string>
+    <string name="profile_battery">Battery</string>
+    <string name="profile_battery_hint">Caps top speeds. Cooler, lasts longer.</string>
+    <string name="profile_balanced">Balanced</string>
+    <string name="profile_balanced_hint">The kernel\'s full range. Best for most.</string>
+    <string name="profile_gaming">Gaming</string>
+    <string name="profile_gaming_hint">Keeps cores and GPU awake. Smoother, warmer.</string>
+    <string name="ex_profiles">One tap sets the CPU and GPU speed limits for a goal. Each is worked out from the speeds this phone really has. You can fine-tune anything below afterwards.</string>
+    <string name="ex_profiles_when">Battery for travel days, Gaming before a long game session, Balanced to go back to normal.</string>
+
+    <string name="ex_cpu">The governor decides how fast the cores run from moment to moment. Max and min are the limits it may use. Lower max saves power and heat; higher min makes the phone respond faster but uses more power even when idle.</string>
+    <string name="ex_cpu_when">Lower the max of Big and Prime if the phone gets hot. Keep schedutil as the governor; performance holds the top speed all the time and drains the battery.</string>
+    <string name="ex_cpu_default">schedutil, from the lowest to the highest speed.</string>
+
+    <string name="sched_eas_switch">Use energy-aware scheduling</string>
+    <string name="ex_eas">Lets the kernel put each task on the core that can do it for the least power, often a Little core.</string>
+    <string name="ex_eas_default">On. Leave it on unless you are testing.</string>
+
+    <string name="ex_gpu">The GPU draws the screen and games. These limits set how fast it may run.</string>
+    <string name="ex_gpu_when">Lower the max to keep games cooler with fewer frames. Raise the min if a game stutters when it starts.</string>
+    <string name="ex_gpu_default">From the lowest to the highest speed.</string>
+
+    <string name="vm_swappiness_title">Swappiness</string>
+    <string name="ex_swappiness">How eagerly the kernel moves apps you are not using into ZRAM. Higher keeps more apps open in the background; lower keeps more ready in RAM but closes old apps sooner.</string>
+    <string name="ex_swappiness_when">Raise it if apps reload when you switch back to them. Lower it if switching feels slow.</string>
+    <string name="ex_swappiness_default">100.</string>
+
+    <string name="vm_page_cluster">Swap read size</string>
+    <string name="ex_page_cluster">How many pages the kernel brings back from ZRAM at once. With ZRAM, reading one at a time is fastest, because there is no slow disk to wait for.</string>
+    <string name="ex_page_cluster_default">1 page (0).</string>
+
+    <string name="vm_mglru_switch">Use multi-gen LRU</string>
+    <string name="ex_mglru">A newer, smarter way for the kernel to pick which memory to free when RAM is full. It usually keeps apps open longer and switching faster.</string>
+    <string name="ex_mglru_default">On.</string>
+
+    <string name="vm_thp">Huge pages</string>
+    <string name="ex_thp">Lets apps use memory in big 2 MB pieces instead of small 4 KB ones. madvise gives them only to apps that ask; always can waste memory on a phone.</string>
+    <string name="ex_thp_default">madvise.</string>
+
+    <string name="vm_cache_title">File cache</string>
+    <string name="ex_vfs">VFS cache pressure: how quickly the kernel forgets which files and folders it has looked up. Dirty ratio: how much written data can wait in RAM before it is saved to storage.</string>
+    <string formatted="false" name="ex_vfs_default">VFS cache pressure 100, dirty ratio 20%.</string>
+
+    <string name="ex_io">Decides in what order reads and writes go to storage. mq-deadline keeps everything fair and quick; bfq favours the app you are using; none sends them straight through.</string>
+    <string name="ex_io_when">Try bfq if the phone stutters while an app installs or copies files.</string>
+    <string name="ex_io_default">mq-deadline.</string>
+
+    <string name="ex_ra">How much extra the kernel reads ahead when an app reads a file, guessing it will need the rest. More helps big files like videos; less wastes less on small ones.</string>
+    <string name="ex_ra_default">128 KB.</string>
+
+    <string name="ex_tcp">How the phone speeds up and slows down a download when the network gets busy.</string>
+    <string name="ex_tcp_when">BBR is usually fastest on mobile data and weak Wi-Fi. cubic is the classic choice if a site misbehaves.</string>
+    <string name="ex_tcp_default">bbr.</string>
+
+    <string name="ex_saved">Each change in SuvParts is written to the kernel at once and again at every boot, because the kernel forgets everything when it restarts.</string>
+
+    <string name="log_title">Kernel log</string>
+    <string name="log_hint">What the kernel has been saying: drivers starting, errors, warnings.</string>
+    <string name="log_count">%1$d lines</string>
+    <string name="log_filter">Filter, like battery or error</string>
+    <string name="log_refresh">Refresh</string>
+
+    <!-- Update -->
+    <string name="ex_ota">Downloads the newest Suvkernel straight from its GitHub releases, checks it was not damaged on the way (SHA-256), and installs it with the zip\'s own installer, the same way a recovery would.</string>
+    <string name="ex_ota_when">Check now and then. After flashing, reboot to start the new kernel. Your SuvParts settings stay.</string>
+    <string name="ota_tag_new">Update available</string>
+    <string name="ota_tag_current">Up to date</string>
+    <string name="ota_tag_ahead">Test build</string>
+    <string name="ota_tag_verified">Verified</string>
+    <string name="ota_tag_flashed">Flashed</string>
+    <string name="ota_tag_failed">Failed</string>
+    <string name="ota_downloading_label">Downloading</string>
 </resources>

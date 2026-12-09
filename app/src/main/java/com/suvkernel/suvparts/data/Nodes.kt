@@ -66,6 +66,12 @@ object Nodes {
     const val TCP_CONGESTION = "/proc/sys/net/ipv4/tcp_congestion_control"
     const val TCP_AVAILABLE = "/proc/sys/net/ipv4/tcp_available_congestion_control"
 
+    const val PAGE_CLUSTER = "/proc/sys/vm/page-cluster"
+    const val THP = "/sys/kernel/mm/transparent_hugepage/enabled"
+    /** Xiaomi charger: 1 cuts power from the charger, the phone runs on battery */
+    const val INPUT_SUSPEND = "/sys/class/qcom-battery/input_suspend"
+    const val WAKEUP_CLASS = "/sys/class/wakeup"
+
     const val SCHED_ENERGY_AWARE = "/proc/sys/kernel/sched_energy_aware"
     /** Xiaomi thermal: the board temperature in millidegrees */
     const val BOARD_TEMP = "/sys/class/thermal/thermal_message/board_sensor_temp"
