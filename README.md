@@ -47,9 +47,17 @@ that opens three short notes: what it does, when to change it, and the default.
     dirty ratio
   - I/O scheduler and read-ahead for all UFS LUNs
   - TCP congestion control
-  - **Kernel files**: every file above with its value, plus any file under
-    `/sys` or `/proc/sys` opened by path. Read it, write it, and choose whether
-    it is set again at boot.
+  - **Kernel files**: Suvkernel's own files grouped by topic (processor,
+    graphics, memory, storage, network, battery), and a browser for any folder
+    of /sys and /proc/sys with a preview of every file, jump-to places and
+    breadcrumbs. Tap a file for its full value; writable ones can be changed,
+    with the accepted values as chips (governors, frequencies, schedulers), and
+    kept for every boot.
+  - **Kernel modules**: every loaded module with its size, what needs it, its
+    version, taint and parameters (writable ones can be changed); unload ones
+    nothing depends on. A library of your own .ko files in
+    `/data/adb/suvparts/modules`: add from storage, check which kernel each was
+    built for, load with parameters, unload, or load at every boot.
   - **Per-app profiles**: pick an app and give it a profile, 480 Hz touch, or
     running from the charger. An accessibility service (window changes only,
     no window content) tells SuvParts which app is open; every file is put

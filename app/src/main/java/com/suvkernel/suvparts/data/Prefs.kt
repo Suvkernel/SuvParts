@@ -82,14 +82,26 @@ class Prefs(context: Context) {
             prefs.edit().putStringSet(KEY_RESTORE, value.map { (k, v) -> "$k$RESTORE_SEP$v" }.toSet()).commit()
         }
 
+    /** Library modules loaded at every boot: path to its parameters */
+    var bootModules: Map<String, String>
+        get() = prefs.getStringSet(KEY_BOOT_MODULES, emptySet()).orEmpty()
+            .mapNotNull { it.split(RESTORE_SEP, limit = 2).takeIf { p -> p.size == 2 }?.let { p -> p[0] to p[1] } }
+            .toMap()
+        set(value) {
+            prefs.edit().putStringSet(KEY_BOOT_MODULES, value.map { (k, v) -> "$k$RESTORE_SEP$v" }.toSet()).commit()
+        }
+
     /** Forgets every saved setting; the kernel defaults come back on the next boot */
     fun clearAll() {
         val last = lastChargeLimit
         val rules = appRules
         val safety = bootSafety
+        val modules = bootModules
         update { clear() }
         lastChargeLimit = last
         bootSafety = safety
+        // Boot modules have their own screen, like per-app rules
+        bootModules = modules
         // Per-app rules have their own screen and are not tuning values
         rules.forEach { (pkg, rule) -> setAppRule(pkg, rule) }
     }
@@ -110,6 +122,7 @@ class Prefs(context: Context) {
         const val KEY_TRIPPED = "safety_tripped"
         const val KEY_SAFETY_ON = "boot_safety"
         const val KEY_RESTORE = "app_restore"
+        const val KEY_BOOT_MODULES = "boot_modules"
         /** Paths never hold a newline, so it can split a path from its value */
         const val RESTORE_SEP = "\n"
         const val DEFAULT_CHARGE_LIMIT = 80

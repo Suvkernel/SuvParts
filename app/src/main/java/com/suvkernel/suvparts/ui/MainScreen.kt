@@ -79,7 +79,7 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 /** Cross-fade between the start-up check and the app */
 private const val FADE_MS = 350
 
-enum class Tool { None, Files, Log, Apps }
+enum class Tool { None, Files, Log, Apps, Modules }
 
 @Composable
 fun MainScreen(vm: MainViewModel = viewModel()) {
@@ -145,10 +145,16 @@ private fun Tabs(vm: MainViewModel) {
         return
     }
 
+    // A list per tab, so each tab starts at its top. Kept above the tools, so
+    // coming back from one returns to the same spot instead of the top.
+    val state = rememberLazyListState()
+    LaunchedEffect(tab) { state.scrollToItem(0) }
+
     when (tool) {
         Tool.Files -> { NodeEditor(vm, onClose = { tool = Tool.None }); return }
         Tool.Log -> { KernelLogScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.Apps -> { AppsScreen(vm, onClose = { tool = Tool.None }); return }
+        Tool.Modules -> { ModulesScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.None -> Unit
     }
 
@@ -161,9 +167,6 @@ private fun Tabs(vm: MainViewModel) {
         Tab.Tune -> tuneTab(vm, open = { tool = it })
         Tab.Update -> updateTab(vm)
     }
-    // A list per tab, so each tab starts at its top
-    val state = rememberLazyListState()
-    LaunchedEffect(tab) { state.scrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize().layerBackdrop(backdrop).background(Ink.Bg).statusBarsPadding(),

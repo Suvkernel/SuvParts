@@ -1,5 +1,9 @@
 package com.suvkernel.suvparts.ui
 
+import com.suvkernel.suvparts.data.SysBrowser
+import com.suvkernel.suvparts.data.Modules
+import android.provider.OpenableColumns
+import android.net.Uri
 import com.suvkernel.suvparts.data.PowerAction
 import com.suvkernel.suvparts.root.RootShell
 import android.app.Application
@@ -139,7 +143,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     val lastChargeLimit get() = prefs.lastChargeLimit
-    val savedCount get() = prefs.savedNodes.size
+    private val _savedCount = MutableStateFlow(prefs.savedNodes.size)
+    /** How many kernel files are written again at boot */
+    val savedCount: StateFlow<Int> = _savedCount.asStateFlow()
+    private fun savedChanged() { _savedCount.value = prefs.savedNodes.size }
     val savedPaths: Set<String> get() = prefs.savedNodes.keys
 
     private var otaJob: Job? = null
@@ -147,6 +154,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** Min frequencies above the old max only take on a second pass */
         const val APPLY_PASSES = 2
+        /** A kernel file that blocks longer than this on read is given up */
+        const val FILE_READ_TIMEOUT_S = 2
     }
 
     init {
@@ -268,6 +277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val ok = KernelRepo.writeAll(values)
             prefs.saveNodes(ok)
+            savedChanged()
             if (ok.isEmpty() && values.isNotEmpty()) _message.value = "The driver refused that value"
             _feel.value = Hardware.feel()
         }
@@ -363,13 +373,120 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun apply(values: Map<String, String>, done: String? = null) = launchThen(tuning = true) {
         val ok = KernelRepo.writeAll(values)
         prefs.saveNodes(ok)
+        savedChanged()
         _message.value = if (ok.isEmpty()) "The kernel refused that value" else done
     }
 
     fun clearSaved() {
         prefs.clearAll()
+        savedChanged()
         _message.value = "Saved settings cleared. Kernel defaults come back after a reboot."
         loadNodes()
+    }
+
+    // ---- Folder browser (Kernel files) ----
+
+    /** One folder of /sys or /proc/sys; entries null while reading, failed when it could not be listed */
+    data class Folder(val path: String, val entries: List<SysBrowser.Entry>?, val failed: Boolean = false)
+
+    private val _folder = MutableStateFlow(Folder(SysBrowser.ROOTS.first(), null))
+    val folder: StateFlow<Folder> = _folder.asStateFlow()
+
+    fun openFolder(path: String) {
+        _folder.value = Folder(path, null)
+        viewModelScope.launch {
+            val list = SysBrowser.list(path)
+            // Only if the user is still on this folder
+            if (_folder.value.path == path) _folder.value = Folder(path, list.orEmpty(), failed = list == null)
+        }
+    }
+
+    private fun refreshFolder(changed: String) {
+        val dir = changed.substringBeforeLast('/')
+        if (_folder.value.path == dir) openFolder(dir)
+    }
+
+    // ---- Kernel modules ----
+
+    private val _modules = MutableStateFlow<List<Modules.Loaded>?>(null)
+    val modules: StateFlow<List<Modules.Loaded>?> = _modules.asStateFlow()
+    private val _library = MutableStateFlow<List<Modules.LibraryEntry>?>(null)
+    val library: StateFlow<List<Modules.LibraryEntry>?> = _library.asStateFlow()
+    private val _moduleDetails = MutableStateFlow<Modules.Details?>(null)
+    val moduleDetails: StateFlow<Modules.Details?> = _moduleDetails.asStateFlow()
+    private val _bootModules = MutableStateFlow(prefs.bootModules)
+    val bootModules: StateFlow<Map<String, String>> = _bootModules.asStateFlow()
+    private val _moduleBusy = MutableStateFlow(false)
+    val moduleBusy: StateFlow<Boolean> = _moduleBusy.asStateFlow()
+
+    fun loadModules() {
+        viewModelScope.launch {
+            _modules.value = Modules.loaded()
+            _library.value = Modules.library()
+        }
+    }
+
+    fun openModule(name: String) {
+        _moduleDetails.value = null
+        viewModelScope.launch { _moduleDetails.value = Modules.details(name) }
+    }
+
+    fun closeModule() { _moduleDetails.value = null }
+
+    private fun moduleJob(block: suspend () -> String) {
+        viewModelScope.launch {
+            _moduleBusy.value = true
+            _message.value = block()
+            _moduleBusy.value = false
+            loadModules()
+        }
+    }
+
+    fun unloadModule(name: String) = moduleJob {
+        closeModule()
+        Modules.unload(name)?.let { "$name was not unloaded: $it" } ?: "$name unloaded"
+    }
+
+    fun loadLibraryModule(entry: Modules.LibraryEntry, params: String) = moduleJob {
+        Modules.load(entry.path, params)?.let { "${entry.name} was not loaded: $it" } ?: "${entry.name} loaded"
+    }
+
+    fun setModuleParam(module: String, param: String, value: String) {
+        viewModelScope.launch {
+            val ok = Modules.setParam(module, param, value)
+            _message.value = if (ok) "$param set to $value" else "The kernel refused \"$value\" for $param"
+            _moduleDetails.value = Modules.details(module)
+        }
+    }
+
+    /** Copies a .ko picked from storage into the module library */
+    fun importModule(uri: Uri) = moduleJob {
+        val app = getApplication<Application>()
+        val name = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "module.ko"
+        val tmp = File(app.cacheDir, "import.ko")
+        val copied = withContext(Dispatchers.IO) {
+            runCatching {
+                app.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } != null
+            }.getOrDefault(false)
+        }
+        if (!copied) return@moduleJob "Could not read $name"
+        val err = Modules.addToLibrary(tmp.absolutePath, name)
+        tmp.delete()
+        err?.let { "$name was not added: $it" } ?: "$name added to the library"
+    }
+
+    fun removeLibraryModule(entry: Modules.LibraryEntry) = moduleJob {
+        setBootModule(entry.path, null)
+        if (Modules.removeFromLibrary(entry.path)) "${entry.file} removed" else "${entry.file} could not be removed"
+    }
+
+    /** params null takes the module off the boot list */
+    fun setBootModule(path: String, params: String?) {
+        val now = prefs.bootModules.toMutableMap()
+        if (params == null) now.remove(path) else now[path] = params.trim()
+        prefs.bootModules = now
+        _bootModules.value = now
     }
 
     // ---- Node editor ----
@@ -412,14 +529,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val ok = SysFs.write(path, value)
             if (ok && keep) prefs.saveNodes(mapOf(path to value))
+            savedChanged()
             if (ok && !keep) prefs.forgetNode(path)
             _message.value = if (ok) null else "The kernel refused \"$value\" for $path"
             loadNodes(path)
+            refreshFolder(path)
         }
+    }
+
+    /** Full value of one file; a file that blocks on read is given up after [FILE_READ_TIMEOUT_S] */
+    suspend fun readFile(path: String): String? {
+        if (!SysBrowser.allowed(path) && !isEditable(path)) return null
+        val r = RootShell.run("timeout $FILE_READ_TIMEOUT_S cat ${SysFs.quote(path)} 2>/dev/null")
+        return if (r.ok) SysBrowser.printable(r.text.replace('\n', '\u2028')).replace('\u2028', '\n') else null
     }
 
     fun forgetNode(path: String) {
         prefs.forgetNode(path)
+        savedChanged()
         loadNodes()
     }
 

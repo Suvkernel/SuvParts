@@ -7,6 +7,7 @@ import android.util.Log
 import com.suvkernel.suvparts.data.ChargeLog
 import com.suvkernel.suvparts.data.Detect
 import com.suvkernel.suvparts.data.KernelRepo
+import com.suvkernel.suvparts.data.Modules
 import com.suvkernel.suvparts.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,10 @@ class BootReceiver : BroadcastReceiver() {
                 val nodes = prefs.savedNodes
                 repeat(APPLY_PASSES) { KernelRepo.writeAll(nodes) }
                 Log.i(TAG, "Applied saved settings (${nodes.size} kernel files)")
+                val modules = prefs.bootModules
+                if (modules.isNotEmpty()) {
+                    Log.i(TAG, "Loaded ${Modules.loadAtBoot(modules)} of ${modules.size} boot modules")
+                }
             } finally {
                 pending.finish()
             }

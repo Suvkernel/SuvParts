@@ -102,9 +102,11 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
         SectionLabel(5, stringResource(R.string.sec_tools))
         ToolRow(stringResource(R.string.apps_title), stringResource(R.string.apps_hint)) { open(Tool.Apps) }
         ToolRow(stringResource(R.string.nodes_title), stringResource(R.string.nodes_hint)) { open(Tool.Files) }
+        ToolRow(stringResource(R.string.mod_title), stringResource(R.string.mod_hint)) { open(Tool.Modules) }
         ToolRow(stringResource(R.string.log_title), stringResource(R.string.log_hint)) { open(Tool.Log) }
         Panel(stringResource(R.string.saved_title), explain(R.string.ex_saved)) {
-            Hint(pluralStringResource(R.plurals.saved_hint, vm.savedCount, vm.savedCount))
+            val saved by vm.savedCount.collectAsStateWithLifecycle()
+            Hint(pluralStringResource(R.plurals.saved_hint, saved, saved))
             ActionButton(stringResource(R.string.saved_clear), primary = false, onClick = vm::clearSaved)
         }
         val safety by vm.bootSafety.collectAsStateWithLifecycle()
