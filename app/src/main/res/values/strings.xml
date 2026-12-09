@@ -262,6 +262,17 @@
     <string name="ex_graph_when">Use it to compare chargers and cables, or to see where charging slows down. It usually slows near full and when the battery gets warm.</string>
 
     <!-- Boot safety -->
+    <string name="loading_gate">Checking root and kernel</string>
+    <string name="loading_kernel">Reading the kernel</string>
+    <string name="loading_tuning">Reading tuning</string>
+    <string name="loading_apps">Loading apps</string>
+    <string name="safety_switch_title">Boot safety</string>
+    <string name="safety_switch">Hold settings back after crashes</string>
+    <string name="safety_switch_on">On. Two restarts in a row within 2 minutes of boot skip your settings next time.</string>
+    <string name="safety_switch_off">Off. Your settings are applied at every boot.</string>
+    <string name="ex_safety">If a saved setting makes the phone crash soon after it starts, the phone can keep restarting. With this on, SuvParts counts restarts that happen within 2 minutes of applying your settings. After 2 in a row it starts the next boot with the kernel defaults and tells you on Home.</string>
+    <string name="ex_safety_when">Turn it on while you try aggressive values, like low CPU or GPU limits. Leave it off if you often restart the phone twice quickly yourself, because that would also count.</string>
+    <string name="ex_safety_default">Off.</string>
     <string name="safety_title">Saved settings were held back</string>
     <string name="safety_tag">Boot safety</string>
     <string name="safety_body">The phone restarted twice in a row soon after SuvParts applied your settings, so this boot started with the kernel defaults. One of your settings may be too aggressive, like a frequency or a GPU level.</string>

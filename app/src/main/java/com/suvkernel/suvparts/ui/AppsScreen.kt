@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -90,7 +89,7 @@ fun AppsScreen(vm: MainViewModel, onClose: () -> Unit) {
             }
             val list = apps
             if (list == null) {
-                item { CircularProgressIndicator(color = Ink.Lime) }
+                item { Loader(stringResource(R.string.loading_apps)) }
             } else {
                 val shown = list.filter { filter.isBlank() || it.label.contains(filter, true) || it.pkg.contains(filter, true) }
                     // Apps with a rule first

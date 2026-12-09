@@ -226,6 +226,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _bootSafety = MutableStateFlow(prefs.bootSafety)
+    val bootSafety: StateFlow<Boolean> = _bootSafety.asStateFlow()
+
+    fun setBootSafety(on: Boolean) {
+        prefs.bootSafety = on
+        // Start counting from this boot, not from earlier restarts
+        prefs.unstableBoots = 0
+        if (!on) {
+            prefs.safetyTripped = false
+            _safetyTripped.value = false
+        }
+        _bootSafety.value = on
+    }
+
     fun safetyClear() {
         prefs.safetyTripped = false
         prefs.unstableBoots = 0

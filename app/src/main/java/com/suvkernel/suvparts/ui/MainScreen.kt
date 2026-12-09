@@ -27,7 +27,8 @@ import androidx.compose.material.icons.outlined.BrightnessMedium
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -75,20 +76,27 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 }
 
 /** Full-screen tools opened from the Tune tab */
+/** Cross-fade between the start-up check and the app */
+private const val FADE_MS = 350
+
 enum class Tool { None, Files, Log, Apps }
 
 @Composable
 fun MainScreen(vm: MainViewModel = viewModel()) {
     val gate by vm.gate.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
-        when (val g = gate) {
-            Gate.Checking -> Centered { CircularProgressIndicator(color = Ink.Lime) }
+        // Fade between checking, blocked and the app instead of cutting
+        Crossfade(gate, animationSpec = tween(FADE_MS), label = "gate") { g -> when (g) {
+            Gate.Checking -> Centered {
+                Text("SuvParts", color = Ink.Text, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                Loader(stringResource(R.string.loading_gate))
+            }
             Gate.NoRoot -> Blocked("ROOT", stringResource(R.string.root_needed_title),
                 stringResource(R.string.root_needed_body), vm::recheck)
             is Gate.NotSuvkernel -> Blocked("KERNEL", stringResource(R.string.not_suvkernel_title),
                 stringResource(R.string.not_suvkernel_body, g.release.ifEmpty { "?" }), vm::recheck)
             Gate.Ready -> Tabs(vm)
-        }
+        } }
     }
 }
 
@@ -133,7 +141,7 @@ private fun Tabs(vm: MainViewModel) {
 
     val snap by vm.snap.collectAsStateWithLifecycle()
     if (snap.kernelRelease.isEmpty()) {
-        Centered { CircularProgressIndicator(color = Ink.Lime) }
+        Centered { Loader(stringResource(R.string.loading_kernel)) }
         return
     }
 

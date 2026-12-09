@@ -63,8 +63,9 @@ that opens three short notes: what it does, when to change it, and the default.
   it back. The last releases' notes are listed under "What changed".
 
 Every change is applied again at boot, except "ignore the charger".
-**Boot safety**: if the phone restarts twice in a row within two minutes of
-SuvParts applying settings, the next boot applies nothing and Home says so. "Clear saved
+**Boot safety** (Tuning, off by default): when on, if the phone restarts twice
+in a row within two minutes of SuvParts applying settings, the next boot
+applies nothing and Home says so. "Clear saved
 settings" in Tuning forgets them all; the kernel defaults come back after a
 reboot.
 

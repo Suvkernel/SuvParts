@@ -30,6 +30,7 @@ object BootSafety {
         // LOCKED_BOOT_COMPLETED and BOOT_COMPLETED both arrive; count the boot once
         if (boot >= 0 && boot == prefs.appliedBoot) return Decision.AlreadyApplied
         prefs.appliedBoot = boot
+        if (!prefs.bootSafety) return Decision.Apply
         if (prefs.safetyTripped) return Decision.Skip
         if (prefs.unstableBoots >= MAX_UNSTABLE_BOOTS) {
             Log.w(TAG, "Boot safety: ${prefs.unstableBoots} short boots in a row, settings not applied")

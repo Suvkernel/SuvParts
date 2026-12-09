@@ -2,6 +2,16 @@ package com.suvkernel.suvparts.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -374,4 +384,55 @@ fun ghz(khz: Long) = if (khz > 0) fmt("%.2f GHz", khz / 1e6) else "-"
 fun duration(sec: Long): String {
     val d = sec / 86400; val h = sec % 86400 / 3600; val m = sec % 3600 / 60
     return if (d > 0) fmt("%dd %dh %dm", d, h, m) else fmt("%dh %dm", h, m)
+}
+
+/** How long one bar of [Loader] takes to rise and fall */
+private const val LOADER_CYCLE_MS = 900
+/** Delay between neighbouring bars, so the bars ripple instead of jumping together */
+private const val LOADER_STAGGER_MS = 110
+private const val LOADER_BARS = 5
+/** Shortest bar as a share of the tallest, so a bar never disappears */
+private const val LOADER_MIN_HEIGHT = 0.25f
+
+/**
+ * Loading mark: a row of lime bars rising and falling in a ripple, like a
+ * live meter, with a line saying what is being read.
+ */
+@Composable
+fun Loader(label: String? = null, modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "loader")
+    Column(modifier.padding(vertical = 24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.height(36.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeat(LOADER_BARS) { i ->
+                val h by t.animateFloat(
+                    initialValue = LOADER_MIN_HEIGHT, targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        tween(LOADER_CYCLE_MS / 2, easing = FastOutSlowInEasing),
+                        RepeatMode.Reverse, StartOffset(i * LOADER_STAGGER_MS)),
+                    label = "bar$i")
+                Box(Modifier.width(6.dp).fillMaxHeight(h).clip(RoundedCornerShape(3.dp))
+                    .background(Ink.Lime.copy(alpha = 0.45f + 0.55f * h)))
+            }
+        }
+        if (label != null) {
+            Spacer(Modifier.height(14.dp))
+            Text(label.uppercase(), color = Ink.Muted, fontFamily = Mono, fontSize = 12.sp, letterSpacing = 2.sp)
+        }
+    }
+}
+
+/** Width of the moving lime segment of [SweepBar], as a share of the track */
+private const val SWEEP_WIDTH = 0.3f
+private const val SWEEP_MS = 1200
+
+/** Indeterminate progress: a lime segment sliding along a rounded track */
+@Composable
+fun SweepBar(modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "sweep")
+    val x by t.animateFloat(-SWEEP_WIDTH, 1f,
+        infiniteRepeatable(tween(SWEEP_MS, easing = FastOutSlowInEasing)), label = "x")
+    Canvas(modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Ink.Raised)) {
+        drawRoundRect(Ink.Lime, topLeft = Offset(x * size.width, 0f),
+            size = Size(size.width * SWEEP_WIDTH, size.height), cornerRadius = CornerRadius(size.height / 2))
+    }
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +52,7 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
     val tuning by vm.tuning.collectAsStateWithLifecycle()
     val t = tuning
     if (t == null) {
-        CircularProgressIndicator(color = Ink.Lime)
+        Loader(stringResource(R.string.loading_tuning))
         return
     }
     val apply: (Map<String, String>) -> Unit = { vm.apply(it) }
@@ -107,6 +106,12 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
         Panel(stringResource(R.string.saved_title), explain(R.string.ex_saved)) {
             Hint(pluralStringResource(R.plurals.saved_hint, vm.savedCount, vm.savedCount))
             ActionButton(stringResource(R.string.saved_clear), primary = false, onClick = vm::clearSaved)
+        }
+        val safety by vm.bootSafety.collectAsStateWithLifecycle()
+        Panel(stringResource(R.string.safety_switch_title), explain(R.string.ex_safety, R.string.ex_safety_when, R.string.ex_safety_default)) {
+            SwitchRow(stringResource(R.string.safety_switch),
+                stringResource(if (safety) R.string.safety_switch_on else R.string.safety_switch_off),
+                safety, onChange = vm::setBootSafety)
         }
     }
 }

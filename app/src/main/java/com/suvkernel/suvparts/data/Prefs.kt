@@ -42,6 +42,11 @@ class Prefs(context: Context) {
 
     // ---- Boot safety ----
 
+    /** Off until the user turns it on; a manual reboot twice in a row would trip it */
+    var bootSafety: Boolean
+        get() = prefs.getBoolean(KEY_SAFETY_ON, false)
+        set(value) { prefs.edit().putBoolean(KEY_SAFETY_ON, value).commit() }
+
     /** Boots in a row that applied settings and did not stay up long enough to count as fine */
     var unstableBoots: Int
         get() = prefs.getInt(KEY_UNSTABLE, 0)
@@ -81,8 +86,10 @@ class Prefs(context: Context) {
     fun clearAll() {
         val last = lastChargeLimit
         val rules = appRules
+        val safety = bootSafety
         update { clear() }
         lastChargeLimit = last
+        bootSafety = safety
         // Per-app rules have their own screen and are not tuning values
         rules.forEach { (pkg, rule) -> setAppRule(pkg, rule) }
     }
@@ -101,6 +108,7 @@ class Prefs(context: Context) {
         const val KEY_UNSTABLE = "unstable_boots"
         const val KEY_APPLIED_BOOT = "applied_boot"
         const val KEY_TRIPPED = "safety_tripped"
+        const val KEY_SAFETY_ON = "boot_safety"
         const val KEY_RESTORE = "app_restore"
         /** Paths never hold a newline, so it can split a path from its value */
         const val RESTORE_SEP = "\n"
