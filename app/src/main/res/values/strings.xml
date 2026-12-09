@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SuvParts</string>
+
+    <string name="root_needed_title">Root access needed</string>
+    <string name="root_needed_body">SuvParts changes kernel settings, so it needs root. Grant it in KernelSU or Magisk and open the app again.</string>
+    <string name="root_needed_short">Needs root</string>
+    <string name="not_supported_short">Not in this kernel</string>
+
+    <string name="kernel_title">Kernel</string>
+    <string name="kernel_release">Release</string>
+    <string name="kernel_build">Build</string>
+    <string name="not_suvkernel">This is not Suvkernel. Some controls may not work.</string>
+
+    <string name="power_charging">Charging</string>
+    <string name="power_discharging">Battery use</string>
+    <string name="power_input">Charger input</string>
+    <string name="power_charger">Charger type</string>
+    <string name="power_into_battery">Into the battery</string>
+    <string name="power_battery">Battery</string>
+    <string name="power_temp">Temperature</string>
+    <string name="power_status">Status</string>
+
+    <string name="charge_limit_title">Charge limit</string>
+    <string name="charge_limit_switch">Stop charging early</string>
+    <string name="charge_limit_summary">The phone keeps running on the charger, but the battery stops filling at the limit. Less wear when it stays plugged in.</string>
+    <string name="charge_limit_unsupported">This kernel has no charge limit.</string>
+    <string name="charge_limit_value">Stop at %1$d%%, start again at %2$d%%</string>
+    <string name="charge_limit_off_hint">Charges to 100%%. Turning it on stops at %1$d%%.</string>
+
+    <string name="dc_title">DC dimming</string>
+    <string name="dc_switch">DC-like dimming</string>
+    <string name="dc_summary">Keeps the panel out of its flickering low range and dims the colours instead. Easier on the eyes in the dark.</string>
+    <string name="dc_unsupported">This kernel has no DC dimming.</string>
+    <string name="dc_threshold_value">Works below backlight level %1$d</string>
+    <string name="dc_threshold_hint">Higher starts it at a brighter level. Default 410.</string>
+
+    <string name="health_title">Battery health</string>
+    <string name="health_capacity">Full charge / design</string>
+    <string name="health_cycles">Charge cycles</string>
+    <string name="health_state">State</string>
+
+    <string name="memory_title">Memory</string>
+    <string name="memory_ram">RAM</string>
+    <string name="memory_zram_algo">ZRAM compression</string>
+    <string name="memory_zram_used">ZRAM in use</string>
+</resources>
