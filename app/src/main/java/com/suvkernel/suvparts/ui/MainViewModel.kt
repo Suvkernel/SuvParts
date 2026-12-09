@@ -1,5 +1,7 @@
 package com.suvkernel.suvparts.ui
 
+import com.suvkernel.suvparts.data.PowerAction
+import com.suvkernel.suvparts.root.RootShell
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -199,6 +201,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadWakeups() {
         viewModelScope.launch { _wakeups.value = Insights.topWakeups() }
+    }
+
+    fun power(action: PowerAction) {
+        viewModelScope.launch { RootShell.run(action.command) }
+    }
+
+    /** One read of the kernel log; the live view calls this in a loop */
+    suspend fun refreshLog() {
+        _log.value = Insights.kernelLog()
     }
 
     fun loadLog() {

@@ -49,7 +49,9 @@ fun homeTab(vm: MainViewModel): LazyListScope.() -> Unit = {
     item {
         val s = snapOf(vm)
         ScreenHeader(stringResource(R.string.home_title),
-            "${s.kernelRelease.substringBefore('-')} · #${s.buildNumber ?: "?"} · up ${duration(s.uptimeSec)}")
+            "${s.kernelRelease.substringBefore('-')} · #${s.buildNumber ?: "?"} · up ${duration(s.uptimeSec)}") {
+            PowerButton(vm::power)
+        }
     }
     item { SafetyBanner(vm) }
     item { HeroPanel(snapOf(vm)) }

@@ -26,6 +26,8 @@ that opens three short notes: what it does, when to change it, and the default.
   plain names like "Mobile data" or "USB cable or charger"); RAM and ZRAM use.
   **Heat**: the hottest parts of the phone, what the kernel's thermal limits are
   slowing down right now, and CPU caps the ROM set on its own.
+- **Restart menu** (power button on Home): reboot, recovery, bootloader,
+  fastbootd, soft reboot, restart SystemUI, power off. Each asks first.
 - **Power**: live watts, volts and current; a graph of the current or last
   charge (battery %, watts, time, hottest point, time to full), recorded by a
   small root shell loop every 10 seconds while plugged in, even with the app
@@ -52,7 +54,7 @@ that opens three short notes: what it does, when to change it, and the default.
     running from the charger. An accessibility service (window changes only,
     no window content) tells SuvParts which app is open; every file is put
     back when you leave the app.
-  - **Kernel log**: the last 400 lines of `dmesg`, with a filter. Errors are
+  - **Kernel log** (live, updated every second; scroll up to pause following, or tap LIVE to pause): the last 400 lines of `dmesg`, with a filter. Errors are
     red and warnings amber.
 - **Update**: kernel OTA from this org's
   [releases](https://github.com/Suvkernel/redwood-6.18-kernel/releases).

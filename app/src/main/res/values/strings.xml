@@ -223,7 +223,6 @@
     <string name="log_hint">What the kernel has been saying: drivers starting, errors, warnings.</string>
     <string name="log_count">%1$d lines</string>
     <string name="log_filter">Filter, like battery or error</string>
-    <string name="log_refresh">Refresh</string>
 
     <!-- Update -->
     <string name="ex_ota">Downloads the newest Suvkernel straight from its GitHub releases, checks it was not damaged on the way (SHA-256), and installs it with the zip\'s own installer, the same way a recovery would.</string>
@@ -262,6 +261,25 @@
     <string name="ex_graph_when">Use it to compare chargers and cables, or to see where charging slows down. It usually slows near full and when the battery gets warm.</string>
 
     <!-- Boot safety -->
+    <string name="log_live">LIVE</string>
+    <string name="log_paused">PAUSED</string>
+    <string name="log_latest">↓ Latest</string>
+    <string name="power_title">Restart</string>
+    <string name="power_go">Do it</string>
+    <string name="power_reboot">Reboot</string>
+    <string name="power_reboot_hint">Restart the phone normally.</string>
+    <string name="power_recovery">Recovery</string>
+    <string name="power_recovery_hint">Restart into recovery, to flash zips or wipe.</string>
+    <string name="power_bootloader">Bootloader</string>
+    <string name="power_bootloader_hint">Restart into fastboot, to flash boot images from a computer.</string>
+    <string name="power_fastbootd">Fastbootd</string>
+    <string name="power_fastbootd_hint">Restart into userspace fastboot, to flash system, vendor and other dynamic partitions.</string>
+    <string name="power_soft">Soft reboot</string>
+    <string name="power_soft_hint">Restart only Android, not the kernel. Quicker; your kernel settings stay as they are.</string>
+    <string name="power_systemui">Restart SystemUI</string>
+    <string name="power_systemui_hint">Restart the status bar, notifications and navigation. Fixes a stuck or glitched UI.</string>
+    <string name="power_off">Power off</string>
+    <string name="power_off_hint">Turn the phone off.</string>
     <string name="loading_gate">Checking root and kernel</string>
     <string name="loading_kernel">Reading the kernel</string>
     <string name="loading_tuning">Reading tuning</string>

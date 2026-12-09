@@ -75,11 +75,14 @@ private val PanelShape = RoundedCornerShape(22.dp)
 
 /** Big screen title with a small mono line under it */
 @Composable
-fun ScreenHeader(title: String, sub: String) {
-    Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
-        Text(sub.uppercase(Locale.US), style = MaterialTheme.typography.labelSmall, color = Ink.Lime,
-            fontFamily = Mono)
-        Text(title, style = MaterialTheme.typography.headlineMedium)
+fun ScreenHeader(title: String, sub: String, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(sub.uppercase(Locale.US), style = MaterialTheme.typography.labelSmall, color = Ink.Lime,
+                fontFamily = Mono)
+            Text(title, style = MaterialTheme.typography.headlineMedium)
+        }
+        action?.invoke()
     }
 }
 
