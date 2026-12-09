@@ -137,7 +137,7 @@ class BatteryMonitor : Service() {
 
     private fun build(g: Gauge.Reading?): Notification {
         val lines = if (g == null) null else MonitorText.lines(this, g, stats.totals(g.remainingUah), fullUah,
-            charging(), bm.computeChargeTimeRemaining())
+            charging(), bm.computeChargeTimeRemaining(), shown(this))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, CHANNEL)
@@ -162,6 +162,12 @@ class BatteryMonitor : Service() {
         private const val REFRESH_MS = 3000L
         private const val FULL_NODE = "/sys/class/power_supply/battery/charge_full"
         private const val PERCENT = 100
+
+        /** The items the user left on; read on every refresh, so a change shows within seconds */
+        fun shown(context: Context): Set<MonitorText.Item> {
+            val hidden = Prefs(context).monitorHidden
+            return MonitorText.Item.entries.filter { it.name !in hidden }.toSet()
+        }
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, BatteryMonitor::class.java))

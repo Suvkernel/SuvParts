@@ -52,6 +52,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_MONITOR, false)
         set(value) { prefs.edit().putBoolean(KEY_MONITOR, value).commit() }
 
+    /** Battery monitor items switched off by the user, by name; all are shown until one is hidden */
+    var monitorHidden: Set<String>
+        get() = prefs.getStringSet(KEY_MONITOR_HIDDEN, emptySet()).orEmpty()
+        set(value) { prefs.edit().putStringSet(KEY_MONITOR_HIDDEN, value).commit() }
+
     /** Full-charge capacity from the gauge, µAh, for the monitor, which runs without root */
     var chargeFullUah: Long
         get() = prefs.getLong(KEY_FULL_UAH, 0)
@@ -128,6 +133,7 @@ class Prefs(context: Context) {
         val modules = bootModules
         val defaults = bootDefaults
         val monitor = batteryMonitor
+        val hidden = monitorHidden
         val full = chargeFullUah
         val heat = heatPauseC
         val fullBy = fullByMin
@@ -136,6 +142,7 @@ class Prefs(context: Context) {
         // What the kernel booted with is a fact, not a setting
         bootDefaults = defaults
         batteryMonitor = monitor
+        monitorHidden = hidden
         chargeFullUah = full
         heatPauseC = heat
         fullByMin = fullBy
@@ -167,6 +174,7 @@ class Prefs(context: Context) {
         const val KEY_HEAT = "heat_pause_c"
         const val KEY_BOOT_DEFAULTS = "boot_defaults"
         const val KEY_MONITOR = "battery_monitor"
+        const val KEY_MONITOR_HIDDEN = "monitor_hidden"
         const val KEY_FULL_UAH = "charge_full_uah"
         const val KEY_FULL_BY = "full_by_min"
         /** Paths never hold a newline, so it can split a path from its value */

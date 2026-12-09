@@ -1,5 +1,13 @@
 package com.suvkernel.suvparts.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.suvkernel.suvparts.monitor.MonitorText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.result.contract.ActivityResultContracts
@@ -241,11 +249,57 @@ private fun MonitorPanel(vm: MainViewModel) {
                     PackageManager.PERMISSION_GRANTED
                 if (want && !allowed) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.setMonitor(want)
             })
+        WhyExact()
         if (!on) return@Panel
+        val shown by vm.monitorShown.collectAsStateWithLifecycle()
+        Text(stringResource(R.string.mi_top), style = MaterialTheme.typography.labelSmall, color = Ink.Muted)
+        MultiChips(MonitorText.Item.entries.filter { it.top }, shown, { stringResource(it.label) }, vm::toggleMonitorItem)
+        Text(stringResource(R.string.mi_detail), style = MaterialTheme.typography.labelSmall, color = Ink.Muted)
+        MultiChips(MonitorText.Item.entries.filter { !it.top }, shown, { stringResource(it.label) }, vm::toggleMonitorItem)
         val lines by vm.monitorLines.collectAsStateWithLifecycle()
         lines?.let { l ->
             Text(l.title, fontFamily = Mono, color = Ink.Lime, fontSize = 13.sp)
             Text(l.big, fontFamily = Mono, color = Ink.Text, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+    }
+}
+
+/** Chips where any number can be on; tapping one flips it */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> MultiChips(choices: List<T>, on: Set<T>, label: @Composable (T) -> String, onFlip: (T) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { c ->
+            val sel = c in on
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(if (sel) Ink.Lime else Ink.Raised)
+                    .border(1.dp, if (sel) Ink.Lime else Ink.Line, RoundedCornerShape(50))
+                    .clickable { onFlip(c) }.padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Text(label(c), fontSize = 13.sp, color = if (sel) Ink.Bg else Ink.Text,
+                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
+/** What makes these figures exact; folded until tapped */
+@Composable
+private fun WhyExact() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.Raised)
+            .clickable { open = !open }.padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.why_title), color = Ink.Lime, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f))
+            Text(if (open) "−" else "+", fontFamily = Mono, color = Ink.Lime)
+        }
+        if (open) {
+            listOf(R.string.why_gauge, R.string.why_decimal, R.string.why_sleep, R.string.why_split,
+                R.string.why_cost, R.string.why_source).forEach { Hint("• " + stringResource(it), Ink.Text) }
         }
     }
 }

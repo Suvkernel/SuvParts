@@ -338,7 +338,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val g = Gauge.read(app)
         val plugged = _snap.value.usbOnline
         _monitorLines.value = MonitorText.lines(app, g, DrainStats(app).totals(g.remainingUah),
-            prefs.chargeFullUah, plugged, 0)
+            prefs.chargeFullUah, plugged, 0, BatteryMonitor.shown(app))
+    }
+
+    private val _monitorShown = MutableStateFlow(BatteryMonitor.shown(getApplication()))
+    val monitorShown: StateFlow<Set<MonitorText.Item>> = _monitorShown.asStateFlow()
+
+    fun toggleMonitorItem(item: MonitorText.Item) {
+        val hidden = prefs.monitorHidden.toMutableSet()
+        if (!hidden.add(item.name)) hidden.remove(item.name)
+        prefs.monitorHidden = hidden
+        _monitorShown.value = BatteryMonitor.shown(getApplication())
+        viewModelScope.launch { refreshMonitor() }
     }
 
     fun setMonitor(on: Boolean) {

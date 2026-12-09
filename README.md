@@ -59,7 +59,7 @@ that opens three short notes: what it does, when to change it, and the default.
   - **Battery monitor**: a notification with live current, power and
     temperature, and screen-on / screen-off drain, deep sleep and awake time
     since unplug, from the fuel gauge's 1 mAh counter. Refreshes only while the
-    screen is on.
+    screen is on. Pick which values it shows.
   - **Kernel default profile**: puts back the processor and graphics values the
     kernel booted with (recorded at boot) and stops setting them.
   - **Smart charging**: pause charging while the battery is hot, and hold at the
