@@ -1,5 +1,8 @@
 package com.suvkernel.suvparts.ui
 
+import com.suvkernel.suvparts.R
+import com.suvkernel.suvparts.data.Drain
+import com.suvkernel.suvparts.data.SmartCharge
 import com.suvkernel.suvparts.data.SysBrowser
 import com.suvkernel.suvparts.data.Modules
 import android.provider.OpenableColumns
@@ -75,6 +78,9 @@ data class LaunchableApp(val pkg: String, val label: String, val icon: Drawable?
 
 /** A kernel file shown in the node editor */
 data class NodeValue(val path: String, val value: String?, val saved: Boolean)
+
+/** Android gives each user a block of this many uids; the app id is the uid within it */
+private const val PER_USER_RANGE = 100_000
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
@@ -203,7 +209,83 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (KernelRepo.setChargeLimit(percent)) {
             prefs.chargeLimit = percent
             if (percent < KernelRepo.CHARGE_LIMIT_OFF) prefs.lastChargeLimit = percent
+            // The overnight hold and the daytime level follow the charge limit
+            SmartCharge.apply(smartConfig())
         }
+    }
+
+    // ---- Smart charging ----
+
+    data class SmartUi(val heatC: Int?, val fullByMin: Int?, val state: SmartCharge.State = SmartCharge.State.Idle)
+
+    private val _smart = MutableStateFlow(SmartUi(prefs.heatPauseC, prefs.fullByMin))
+    val smart: StateFlow<SmartUi> = _smart.asStateFlow()
+
+    private fun smartConfig() = SmartCharge.Config(
+        heatC = prefs.heatPauseC, fullByMin = prefs.fullByMin,
+        holdPercent = prefs.lastChargeLimit, dayPercent = prefs.chargeLimit ?: KernelRepo.CHARGE_LIMIT_OFF,
+    )
+
+    private suspend fun pushSmart() {
+        SmartCharge.apply(smartConfig())
+        _smart.value = SmartUi(prefs.heatPauseC, prefs.fullByMin, SmartCharge.state())
+    }
+
+    fun setHeatPause(tempC: Int?) = launchThen(live = true) {
+        prefs.heatPauseC = tempC
+        pushSmart()
+    }
+
+    fun setFullBy(min: Int?) = launchThen(live = true) {
+        prefs.fullByMin = min
+        pushSmart()
+    }
+
+    fun loadSmartState() {
+        viewModelScope.launch { _smart.update { it.copy(state = SmartCharge.state()) } }
+    }
+
+    // ---- Battery use by app ----
+
+    data class AppUse(val use: Drain.Use, val label: String, val icon: Drawable?)
+    data class DrainUi(val report: Drain.Report?, val apps: List<AppUse>, val loaded: Boolean = false)
+
+    private val _drain = MutableStateFlow(DrainUi(null, emptyList()))
+    val drain: StateFlow<DrainUi> = _drain.asStateFlow()
+
+    fun loadDrain() {
+        viewModelScope.launch {
+            val r = Drain.read()
+            val apps = withContext(Dispatchers.IO) { r?.uses.orEmpty().map { label(it) } }
+            _drain.value = DrainUi(r, apps, loaded = true)
+        }
+    }
+
+    fun resetDrain() {
+        viewModelScope.launch {
+            if (Drain.reset()) _message.value = "Counting battery use from now"
+            loadDrain()
+        }
+    }
+
+    private val uidNames = mapOf(
+        0 to R.string.uid_root, 1000 to R.string.uid_system, 1001 to R.string.uid_radio,
+        1002 to R.string.uid_bluetooth, 1010 to R.string.uid_wifi, 1013 to R.string.uid_media,
+        1041 to R.string.uid_audio, 1047 to R.string.uid_camera, 2000 to R.string.uid_shell,
+    )
+
+    /** An app's name and icon for a kernel uid; system ids get a plain name */
+    private fun label(u: Drain.Use): AppUse {
+        val app = getApplication<Application>()
+        val appId = u.uid % PER_USER_RANGE
+        uidNames[appId]?.let { return AppUse(u, app.getString(it), null) }
+        val pm = app.packageManager
+        val pkgs = pm.getPackagesForUid(u.uid).orEmpty()
+        val info = pkgs.firstNotNullOfOrNull {
+            runCatching { pm.getApplicationInfo(it, PackageManager.ApplicationInfoFlags.of(0)) }.getOrNull()
+        } ?: return AppUse(u, pm.getNameForUid(u.uid) ?: "uid ${u.uid}", null)
+        val name = pm.getApplicationLabel(info).toString() + if (pkgs.size > 1) " +${pkgs.size - 1}" else ""
+        return AppUse(u, name, pm.getApplicationIcon(info))
     }
 
     fun setInputSuspend(on: Boolean) = launchThen(live = true) { KernelRepo.setInputSuspend(on) }
@@ -227,6 +309,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadCharge() {
         viewModelScope.launch { _charge.value = ChargeLog.read() }
+        loadSmartState()
     }
 
     fun loadThermal() {

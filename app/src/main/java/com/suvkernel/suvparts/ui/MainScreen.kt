@@ -79,7 +79,7 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 /** Cross-fade between the start-up check and the app */
 private const val FADE_MS = 350
 
-enum class Tool { None, Files, Log, Apps, Modules }
+enum class Tool { None, Files, Log, Apps, Modules, Drain }
 
 @Composable
 fun MainScreen(vm: MainViewModel = viewModel()) {
@@ -155,6 +155,7 @@ private fun Tabs(vm: MainViewModel) {
         Tool.Log -> { KernelLogScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.Apps -> { AppsScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.Modules -> { ModulesScreen(vm, onClose = { tool = Tool.None }); return }
+        Tool.Drain -> { DrainScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.None -> Unit
     }
 
@@ -162,7 +163,7 @@ private fun Tabs(vm: MainViewModel) {
     val backdrop = rememberLayerBackdrop()
     val content: LazyListScope.() -> Unit = when (Tab.entries[tab]) {
         Tab.Home -> homeTab(vm)
-        Tab.Power -> powerTab(vm)
+        Tab.Power -> powerTab(vm, open = { tool = it })
         Tab.Display -> displayTab(vm)
         Tab.Tune -> tuneTab(vm, open = { tool = it })
         Tab.Update -> updateTab(vm)

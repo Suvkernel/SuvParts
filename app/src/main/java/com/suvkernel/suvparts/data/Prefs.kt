@@ -28,6 +28,16 @@ class Prefs(context: Context) {
         get() = prefs.getInt(KEY_LAST_CHG, DEFAULT_CHARGE_LIMIT)
         set(value) = update { putInt(KEY_LAST_CHG, value) }
 
+    /** Smart charging: stop charging at this battery temperature, °C; null is off */
+    var heatPauseC: Int?
+        get() = if (prefs.contains(KEY_HEAT)) prefs.getInt(KEY_HEAT, 0) else null
+        set(value) { prefs.edit().apply { if (value == null) remove(KEY_HEAT) else putInt(KEY_HEAT, value) }.commit() }
+
+    /** Smart charging: be at 100% by this time, minutes from midnight; null is off */
+    var fullByMin: Int?
+        get() = if (prefs.contains(KEY_FULL_BY)) prefs.getInt(KEY_FULL_BY, 0) else null
+        set(value) { prefs.edit().apply { if (value == null) remove(KEY_FULL_BY) else putInt(KEY_FULL_BY, value) }.commit() }
+
     /** Kernel files set from the Tuning tab or the node editor, path to value */
     val savedNodes: Map<String, String>
         get() = prefs.all.filterKeys { it.startsWith(NODE_PREFIX) }
@@ -97,7 +107,12 @@ class Prefs(context: Context) {
         val rules = appRules
         val safety = bootSafety
         val modules = bootModules
+        val heat = heatPauseC
+        val fullBy = fullByMin
         update { clear() }
+        // Smart charging lives with the charging panels and runs outside boot
+        heatPauseC = heat
+        fullByMin = fullBy
         lastChargeLimit = last
         bootSafety = safety
         // Boot modules have their own screen, like per-app rules
@@ -123,6 +138,8 @@ class Prefs(context: Context) {
         const val KEY_SAFETY_ON = "boot_safety"
         const val KEY_RESTORE = "app_restore"
         const val KEY_BOOT_MODULES = "boot_modules"
+        const val KEY_HEAT = "heat_pause_c"
+        const val KEY_FULL_BY = "full_by_min"
         /** Paths never hold a newline, so it can split a path from its value */
         const val RESTORE_SEP = "\n"
         const val DEFAULT_CHARGE_LIMIT = 80

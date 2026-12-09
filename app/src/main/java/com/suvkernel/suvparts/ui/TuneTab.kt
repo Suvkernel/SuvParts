@@ -192,7 +192,7 @@ private fun MemoryPanels(t: Tuning, apply: (Map<String, String>) -> Unit) {
 }
 
 @Composable
-private fun ToolRow(title: String, hint: String, onClick: () -> Unit) {
+internal fun ToolRow(title: String, hint: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Ink.Panel)
             .border(1.dp, Ink.Line, RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(18.dp),

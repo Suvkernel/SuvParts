@@ -53,6 +53,11 @@ that opens three short notes: what it does, when to change it, and the default.
     breadcrumbs. Tap a file for its full value; writable ones can be changed,
     with the accepted values as chips (governors, frequencies, schedulers), and
     kept for every boot.
+  - **Smart charging**: pause charging while the battery is hot, and hold at the
+    charge limit overnight, then fill to 100% by a set time. Runs in the charge
+    log loop, so it works with the app closed.
+  - **Battery use by app**: processor time and storage writes per app since the
+    last unplug, from the kernel's own per-app counters.
   - **Kernel modules**: every loaded module with its size, what needs it, its
     version, taint and parameters (writable ones can be changed); unload ones
     nothing depends on. A library of your own .ko files in

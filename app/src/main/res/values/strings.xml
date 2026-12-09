@@ -459,4 +459,48 @@
     <string name="changelog_newer">Newer</string>
     <string name="changelog_more">Show all</string>
     <string name="changelog_less">Show less</string>
+    <!-- Smart charging -->
+    <string name="smart_title">Smart charging</string>
+    <string name="smart_heat">Pause when hot</string>
+    <string name="smart_heat_on">Stops charging at %1$d °C, starts again at %2$d °C.</string>
+    <string name="smart_heat_at">Pause at</string>
+    <string name="smart_full">Full by morning</string>
+    <string name="smart_full_on">Holds at %1$d%% overnight, then fills to 100%% by %2$s.</string>
+    <string name="smart_full_by">Full by</string>
+    <string name="smart_full_hint">Filling starts at %1$s. From 8 pm until then the battery waits at the charge limit; after it, your usual limit is back.</string>
+    <string name="smart_off">Off</string>
+    <string name="smart_set">Set</string>
+    <string name="smart_state_hot">Paused: battery at %1$d °C. Charging starts again once it cools.</string>
+    <string name="smart_state_hold">Holding at %1$d%% until %2$s.</string>
+    <string name="smart_state_fill">Filling to 100%% for %1$s.</string>
+    <string name="ex_smart">Rules SuvParts follows while the phone charges, even with the app closed. Heat and long hours at 100%% are what wear a battery out most.</string>
+    <string name="ex_smart_when">Pause when hot: gaming or fast charging in a warm room. Full by morning: you charge overnight and want a full battery when you get up.</string>
+    <string name="ex_smart_default">Both off.</string>
+
+    <!-- Battery use by app -->
+    <string name="drain_title">Battery use by app</string>
+    <string name="drain_hint">Which apps kept the processor and storage busy since you unplugged, from the kernel\'s own counters.</string>
+    <string name="drain_since">since unplugged · %1$s</string>
+    <string name="drain_reset">Reset</string>
+    <string name="drain_none">The kernel\'s per-app counters could not be read.</string>
+    <string name="drain_cpu">Processor</string>
+    <string name="drain_writes">Storage</string>
+    <string name="drain_cpu_hint">Processor time each app used. The battery figure is its share of what was used, so it leaves out the screen and the radio: an estimate.</string>
+    <string name="drain_writes_hint">Data each app wrote to storage. Writing while you are not using an app (background) is a common hidden drain.</string>
+    <string name="drain_used">% used</string>
+    <string name="drain_battery">Battery</string>
+    <string name="drain_rate">Average</string>
+    <string name="drain_cpu_total">Processor time</string>
+    <string name="drain_written">Written to storage</string>
+    <string name="drain_row_cpu">%1$s · about %2$s%% battery</string>
+    <string name="drain_row_writes">%1$s written · %2$s in background</string>
+    <string name="uid_root">Kernel and root</string>
+    <string name="uid_system">Android system</string>
+    <string name="uid_radio">Phone and mobile data</string>
+    <string name="uid_bluetooth">Bluetooth</string>
+    <string name="uid_wifi">Wi-Fi</string>
+    <string name="uid_media">Media server</string>
+    <string name="uid_audio">Audio</string>
+    <string name="uid_camera">Camera server</string>
+    <string name="uid_shell">Shell (adb)</string>
 </resources>

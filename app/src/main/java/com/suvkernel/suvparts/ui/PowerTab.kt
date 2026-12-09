@@ -1,5 +1,21 @@
 package com.suvkernel.suvparts.ui
 
+import com.suvkernel.suvparts.data.SmartCharge
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +41,7 @@ private const val CHARGE_LIMIT_STEP = 5
 /** Health under this is worth knowing about; batteries are usually replaced near 80% */
 private const val HEALTH_WARN_PERCENT = 85
 
-fun powerTab(vm: MainViewModel): LazyListScope.() -> Unit = {
+fun powerTab(vm: MainViewModel, open: (Tool) -> Unit): LazyListScope.() -> Unit = {
     item {
         val s = snapOf(vm)
         ScreenHeader(stringResource(R.string.tab_power),
@@ -35,9 +51,11 @@ fun powerTab(vm: MainViewModel): LazyListScope.() -> Unit = {
     item { SectionLabel(1, stringResource(R.string.sec_charging)) }
     item { ChargeGraphPanel(vm) }
     item { ChargeLimitPanel(snapOf(vm), vm.lastChargeLimit, vm::setChargeLimitOn, vm::setChargeLimit) }
+    item { SmartChargePanel(vm) }
     item { ChargerInputPanel(snapOf(vm), vm::setInputSuspend) }
     item { SectionLabel(2, stringResource(R.string.sec_battery)) }
     item { HealthPanel(snapOf(vm)) }
+    item { ToolRow(stringResource(R.string.drain_title), stringResource(R.string.drain_hint)) { open(Tool.Drain) } }
 }
 
 @Composable
@@ -141,5 +159,62 @@ private fun ChargeGraphPanel(vm: MainViewModel) {
     Panel(stringResource(if (s.usbOnline) R.string.graph_title_now else R.string.graph_title_last),
         explain(R.string.ex_graph, R.string.ex_graph_when), accent = s.usbOnline) {
         ChargeSession(samples, live = s.usbOnline, target = if (s.chargeLimitOn) s.chargeEnd else KernelRepo.CHARGE_LIMIT_OFF)
+    }
+}
+
+private fun clock(min: Int) = fmt("%d:%02d", min / 60, min % 60)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SmartChargePanel(vm: MainViewModel) {
+    val smart by vm.smart.collectAsStateWithLifecycle()
+    val s = snapOf(vm)
+    var picking by remember { mutableStateOf(false) }
+    Panel(stringResource(R.string.smart_title), explain(R.string.ex_smart, R.string.ex_smart_when, R.string.ex_smart_default)) {
+        if (!s.chargeLimitSupported || !s.inputSuspendSupported) {
+            NotInBuild(stringResource(R.string.missing_charge_limit))
+            return@Panel
+        }
+        when (val st = smart.state) {
+            is SmartCharge.State.Hot -> Hint(stringResource(R.string.smart_state_hot, st.tempC), Ink.Amber)
+            SmartCharge.State.Holding -> Hint(stringResource(R.string.smart_state_hold, s.chargeEnd,
+                clock(SmartCharge.fillStartMin(smart.fullByMin ?: 0))), Ink.Lime)
+            SmartCharge.State.Filling -> Hint(stringResource(R.string.smart_state_fill, clock(smart.fullByMin ?: 0)), Ink.Lime)
+            SmartCharge.State.Idle -> Unit
+        }
+        val heat = smart.heatC
+        SwitchRow(stringResource(R.string.smart_heat),
+            if (heat != null) stringResource(R.string.smart_heat_on, heat, heat - SmartCharge.COOL_DROP_C) else stringResource(R.string.smart_off),
+            checked = heat != null, onChange = { vm.setHeatPause(if (it) SmartCharge.DEFAULT_HEAT_C else null) })
+        if (heat != null) {
+            StepSlider(stringResource(R.string.smart_heat_at), heat, SmartCharge.HEAT_RANGE, 1, { "$it °C" },
+                { vm.setHeatPause(it) })
+        }
+        val fullBy = smart.fullByMin
+        SwitchRow(stringResource(R.string.smart_full),
+            if (fullBy != null) stringResource(R.string.smart_full_on, vm.lastChargeLimit, clock(fullBy))
+            else stringResource(R.string.smart_off),
+            checked = fullBy != null, onChange = { vm.setFullBy(if (it) SmartCharge.DEFAULT_FULL_BY_MIN else null) })
+        if (fullBy != null) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { picking = true }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.smart_full_by), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(clock(fullBy), fontFamily = Mono, color = Ink.Lime, style = MaterialTheme.typography.titleMedium)
+            }
+            Hint(stringResource(R.string.smart_full_hint, clock(SmartCharge.fillStartMin(fullBy))))
+        }
+    }
+    if (picking) {
+        val state = rememberTimePickerState(initialHour = (smart.fullByMin ?: 0) / 60,
+            initialMinute = (smart.fullByMin ?: 0) % 60, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text(stringResource(R.string.smart_full_by)) },
+            text = { TimePicker(state) },
+            confirmButton = { TextButton({ picking = false; vm.setFullBy(state.hour * 60 + state.minute) }) {
+                Text(stringResource(R.string.smart_set)) } },
+            dismissButton = { TextButton({ picking = false }) { Text(stringResource(R.string.cancel)) } },
+            containerColor = Ink.Panel,
+        )
     }
 }
