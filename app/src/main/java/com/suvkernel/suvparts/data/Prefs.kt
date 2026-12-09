@@ -28,6 +28,25 @@ class Prefs(context: Context) {
         get() = prefs.getInt(KEY_LAST_CHG, DEFAULT_CHARGE_LIMIT)
         set(value) = update { putInt(KEY_LAST_CHG, value) }
 
+    /** Kernel files set from the Tuning tab or the node editor, path to value */
+    val savedNodes: Map<String, String>
+        get() = prefs.all.filterKeys { it.startsWith(NODE_PREFIX) }
+            .mapNotNull { (k, v) -> (v as? String)?.let { k.removePrefix(NODE_PREFIX) to it } }
+            .toMap()
+
+    fun saveNodes(values: Map<String, String>) = update {
+        values.forEach { (path, value) -> putString(NODE_PREFIX + path, value) }
+    }
+
+    fun forgetNode(path: String) = update { remove(NODE_PREFIX + path) }
+
+    /** Forgets every saved setting; the kernel defaults come back on the next boot */
+    fun clearAll() {
+        val last = lastChargeLimit
+        update { clear() }
+        lastChargeLimit = last
+    }
+
     private inline fun update(block: SharedPreferences.Editor.() -> Unit) {
         prefs.edit().apply(block).apply()
     }
@@ -37,6 +56,7 @@ class Prefs(context: Context) {
         const val KEY_DC_THR = "dc_threshold"
         const val KEY_CHG = "charge_limit"
         const val KEY_LAST_CHG = "last_charge_limit"
+        const val NODE_PREFIX = "node:"
         const val DEFAULT_CHARGE_LIMIT = 80
     }
 }

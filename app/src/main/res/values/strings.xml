@@ -1,16 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SuvParts</string>
+    <string name="cancel">Cancel</string>
+    <string name="retry">Try again</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_power">Power</string>
+    <string name="tab_display">Display</string>
+    <string name="tab_tuning">Tuning</string>
+    <string name="tab_update">Update</string>
 
     <string name="root_needed_title">Root access needed</string>
-    <string name="root_needed_body">SuvParts changes kernel settings, so it needs root. Grant it in KernelSU or Magisk and open the app again.</string>
+    <string name="root_needed_body">SuvParts changes kernel settings, so it needs root. Grant it in KernelSU or Magisk, then try again.</string>
     <string name="root_needed_short">Needs root</string>
     <string name="not_supported_short">Not in this kernel</string>
+    <string name="not_suvkernel_title">Suvkernel only</string>
+    <string name="not_suvkernel_body">SuvParts controls Suvkernel\'s own kernel features, and this phone runs another kernel (%1$s). Flash Suvkernel for redwood to use it.</string>
 
     <string name="kernel_title">Kernel</string>
     <string name="kernel_release">Release</string>
     <string name="kernel_build">Build</string>
-    <string name="not_suvkernel">This is not Suvkernel. Some controls may not work.</string>
+    <string name="kernel_uptime">Uptime</string>
+
+    <string name="cpu_gpu_title">CPU and GPU now</string>
+    <string name="gpu">GPU</string>
+    <string name="temps_title">Temperatures</string>
+    <string name="temps_board">Board</string>
 
     <string name="power_charging">Charging</string>
     <string name="power_discharging">Battery use</string>
@@ -34,6 +49,7 @@
     <string name="dc_unsupported">This kernel has no DC dimming.</string>
     <string name="dc_threshold_value">Works below backlight level %1$d</string>
     <string name="dc_threshold_hint">Higher starts it at a brighter level. Default 410.</string>
+    <string name="dc_tile_hint">Also in Quick Settings: edit the tiles and add DC dimming.</string>
 
     <string name="health_title">Battery health</string>
     <string name="health_capacity">Full charge / design</string>
@@ -44,4 +60,67 @@
     <string name="memory_ram">RAM</string>
     <string name="memory_zram_algo">ZRAM compression</string>
     <string name="memory_zram_used">ZRAM in use</string>
+    <string name="memory_zram_size">ZRAM size</string>
+
+    <string name="tuning_hint">Changes apply at once and come back after every reboot. Clear them at the bottom to go back to the kernel defaults.</string>
+    <string name="cpu_title">CPU</string>
+    <string name="cpu_governor">Governor</string>
+    <string name="cpu_max">Max frequency</string>
+    <string name="cpu_min">Min frequency</string>
+    <string name="cpu_hint">The ROM\'s power HAL can raise the min frequency for a moment during touch and app launch.</string>
+    <string name="sched_eas">Energy-aware scheduling</string>
+    <string name="sched_eas_hint">Puts tasks on the cores that do them for the least power. Leave on unless testing.</string>
+    <string name="vm_swappiness">Swappiness: %1$d</string>
+    <string name="vm_swappiness_hint">Higher moves idle apps into ZRAM sooner, keeping more apps open. Default 100.</string>
+    <string name="vm_vfs">VFS cache pressure: %1$d</string>
+    <string name="vm_dirty">Dirty ratio: %1$d%%</string>
+    <string name="vm_mglru">Multi-gen LRU</string>
+    <string name="vm_mglru_hint">Newer way of picking which memory to free. Faster app switching on most phones.</string>
+    <string name="io_title">Storage</string>
+    <string name="io_scheduler">I/O scheduler</string>
+    <string name="io_read_ahead">Read-ahead</string>
+    <string name="net_title">Network</string>
+    <string name="net_tcp">TCP congestion control</string>
+    <string name="net_tcp_hint">BBR keeps speeds up on lossy mobile and Wi-Fi links.</string>
+
+    <string name="nodes_title">Kernel files</string>
+    <string name="nodes_hint">See and change Suvkernel\'s kernel files directly: every control above, and any other file under /sys or /proc/sys.</string>
+    <string name="nodes_open">Open kernel files</string>
+    <string name="nodes_custom_hint">Open any kernel file by its path.</string>
+    <string name="nodes_custom_path">Path, like /proc/sys/vm/swappiness</string>
+    <string name="nodes_open_path">Open</string>
+    <string name="nodes_unreadable">Cannot read</string>
+    <string name="nodes_saved">Applied at boot</string>
+    <string name="nodes_new_value">New value</string>
+    <string name="nodes_keep">Apply again at every boot</string>
+    <string name="nodes_write">Write</string>
+    <string name="nodes_forget">Stop applying</string>
+    <string name="nodes_read_only">Only files under /sys and /proc/sys can be changed.</string>
+
+    <string name="saved_title">Saved settings</string>
+    <string name="saved_hint">%1$d kernel files are set again at every boot, along with DC dimming and the charge limit.</string>
+    <string name="saved_clear">Clear saved settings</string>
+
+    <string name="ota_title">Kernel update</string>
+    <string name="ota_installed">Installed build</string>
+    <string name="ota_hint">Checks Suvkernel\'s GitHub releases. The update is checked against its SHA-256 and flashed with its own installer, like a recovery would.</string>
+    <string name="ota_check">Check for updates</string>
+    <string name="ota_checking">Checking GitHub…</string>
+    <string name="ota_latest">Latest release</string>
+    <string name="ota_size">Size</string>
+    <string name="ota_download">Download build #%1$d</string>
+    <string name="ota_up_to_date">You have the latest build.</string>
+    <string name="ota_reinstall">Reinstall</string>
+    <string name="ota_installed_newer">This phone runs a newer build than the latest release.</string>
+    <string name="ota_downloading">Downloading… %1$d%%</string>
+    <string name="ota_ready">Build #%1$d is downloaded and checked.</string>
+    <string name="ota_flash">Flash</string>
+    <string name="ota_flash_confirm_title">Flash build #%1$d?</string>
+    <string name="ota_flash_confirm_body">The new kernel goes onto the boot partition of this slot and starts after a reboot. Keep the phone on while it flashes.</string>
+    <string name="ota_flashing">Flashing… do not turn the phone off.</string>
+    <string name="ota_flashed">Build #%1$d is flashed. Reboot to start it.</string>
+    <string name="ota_flash_failed">Flashing failed. The installed kernel was not changed if the installer stopped early; check the log below.</string>
+    <string name="ota_reboot">Reboot now</string>
+    <string name="ota_done">Done</string>
+    <string name="ota_notes">What\'s new</string>
 </resources>

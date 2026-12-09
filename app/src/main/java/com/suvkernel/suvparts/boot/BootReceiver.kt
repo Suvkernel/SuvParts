@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.suvkernel.suvparts.data.Detect
 import com.suvkernel.suvparts.data.KernelRepo
 import com.suvkernel.suvparts.data.Prefs
 import kotlinx.coroutines.CoroutineScope
@@ -22,10 +23,18 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                // After a switch to another kernel the saved files may mean something else
+                if (Detect.check() != Detect.Result.Ok) {
+                    Log.w(TAG, "Not Suvkernel, nothing applied")
+                    return@launch
+                }
                 prefs.dcThreshold?.let { KernelRepo.setDcThreshold(it) }
                 prefs.dcDimming?.let { KernelRepo.setDcDimming(it) }
                 prefs.chargeLimit?.let { KernelRepo.setChargeLimit(it) }
-                Log.i(TAG, "Applied saved settings")
+                // Twice: a min frequency above the current max only takes once the max is set
+                val nodes = prefs.savedNodes
+                repeat(APPLY_PASSES) { KernelRepo.writeAll(nodes) }
+                Log.i(TAG, "Applied saved settings (${nodes.size} kernel files)")
             } finally {
                 pending.finish()
             }
@@ -34,5 +43,6 @@ class BootReceiver : BroadcastReceiver() {
 
     private companion object {
         const val TAG = "SuvParts"
+        const val APPLY_PASSES = 2
     }
 }

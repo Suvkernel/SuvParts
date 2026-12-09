@@ -4,10 +4,13 @@ package com.suvkernel.suvparts.data
 object Nodes {
     const val OSRELEASE = "/proc/sys/kernel/osrelease"
     const val VERSION = "/proc/version"
+    const val UPTIME = "/proc/uptime"
+    const val MEMINFO = "/proc/meminfo"
 
     private const val DRM = "/sys/module/msm_drm/parameters"
     const val DC_DIMMING = "$DRM/dc_dimming"
     const val DC_THRESHOLD = "$DRM/dc_dimming_threshold"
+    const val BACKLIGHT = "/sys/class/backlight/panel0-backlight/brightness"
 
     private const val BATT = "/sys/class/power_supply/battery"
     const val CHARGE_END = "$BATT/charge_control_end_threshold"
@@ -30,9 +33,43 @@ object Nodes {
     const val USB_POWER = "$USB/power_now"
     const val USB_TYPE = "$USB/usb_type"
 
+    /** cpufreq policies on SM7325: little cores 0-3, big 4-6, prime 7 */
+    val CPU_POLICIES = listOf(0 to "Little (0–3)", 4 to "Big (4–6)", 7 to "Prime (7)")
+    fun cpu(policy: Int, file: String) = "/sys/devices/system/cpu/cpufreq/policy$policy/$file"
+
+    private const val GPU = "/sys/class/kgsl/kgsl-3d0"
+    const val GPU_CLOCK = "$GPU/gpuclk"
+    const val GPU_BUSY = "$GPU/gpu_busy_percentage"
+    const val GPU_MODEL = "$GPU/gpu_model"
+    const val GPU_FREQS = "$GPU/devfreq/available_frequencies"
+    const val GPU_GOVERNOR = "$GPU/devfreq/governor"
+    /** Power levels count from 0 = fastest; the max level caps the clock */
+    const val GPU_MAX_PWRLEVEL = "$GPU/max_pwrlevel"
+    const val GPU_MIN_PWRLEVEL = "$GPU/min_pwrlevel"
+
     private const val ZRAM = "/sys/block/zram0"
     const val ZRAM_ALGO = "$ZRAM/comp_algorithm"
     const val ZRAM_RECOMP = "$ZRAM/recomp_algorithm"
     const val ZRAM_MM_STAT = "$ZRAM/mm_stat"
-    const val MEMINFO = "/proc/meminfo"
+    const val ZRAM_SIZE = "$ZRAM/disksize"
+
+    const val SWAPPINESS = "/proc/sys/vm/swappiness"
+    const val VFS_CACHE_PRESSURE = "/proc/sys/vm/vfs_cache_pressure"
+    const val DIRTY_RATIO = "/proc/sys/vm/dirty_ratio"
+    const val MGLRU = "/sys/kernel/mm/lru_gen/enabled"
+
+    /** UFS LUNs; the scheduler and read-ahead are set on all of them together */
+    val BLOCK_DEVICES = listOf("sda", "sdb", "sdc", "sdd", "sde", "sdf")
+    fun ioScheduler(dev: String) = "/sys/block/$dev/queue/scheduler"
+    fun readAhead(dev: String) = "/sys/block/$dev/queue/read_ahead_kb"
+
+    const val TCP_CONGESTION = "/proc/sys/net/ipv4/tcp_congestion_control"
+    const val TCP_AVAILABLE = "/proc/sys/net/ipv4/tcp_available_congestion_control"
+
+    const val SCHED_ENERGY_AWARE = "/proc/sys/kernel/sched_energy_aware"
+    /** Xiaomi thermal: the board temperature in millidegrees */
+    const val BOARD_TEMP = "/sys/class/thermal/thermal_message/board_sensor_temp"
+
+    /** Only files under these may be read or written from the node editor */
+    val EDITABLE_ROOTS = listOf("/sys/", "/proc/sys/")
 }

@@ -1,9 +1,21 @@
 package com.suvkernel.suvparts.data
 
-/** Everything the main screen shows, read in one root call */
+data class CpuCluster(
+    val policy: Int,
+    val name: String,
+    val curKhz: Long = 0,
+    val governor: String = "",
+    val governors: List<String> = emptyList(),
+    val minKhz: Long = 0,
+    val maxKhz: Long = 0,
+    val freqsKhz: List<Long> = emptyList(),
+)
+
+/** Live values for the Home and Power tabs, read once a second */
 data class Snapshot(
     val kernelRelease: String = "",
-    val kernelBuild: String = "",
+    val kernelVersion: String = "",
+    val uptimeSec: Long = 0,
     val dcSupported: Boolean = false,
     val dcEnabled: Boolean = false,
     val dcThreshold: Int = 0,
@@ -16,6 +28,7 @@ data class Snapshot(
     val battVoltageUv: Long = 0,
     val battPowerUw: Long = 0,
     val battTempDeciC: Int = 0,
+    val boardTempMilliC: Int = 0,
     val cycles: Int = 0,
     val chargeFullUah: Long = 0,
     val chargeFullDesignUah: Long = 0,
@@ -25,6 +38,10 @@ data class Snapshot(
     val usbCurrentUa: Long = 0,
     val usbPowerUw: Long = 0,
     val usbType: String = "",
+    val cpus: List<CpuCluster> = emptyList(),
+    val gpuModel: String = "",
+    val gpuClockHz: Long = 0,
+    val gpuBusyPercent: Int = 0,
     val zramAlgo: String = "",
     val zramRecompAlgo: String = "",
     val zramOrigBytes: Long = 0,
@@ -32,8 +49,32 @@ data class Snapshot(
     val memTotalKb: Long = 0,
     val memAvailableKb: Long = 0,
 ) {
-    val charging get() = usbOnline && status.equals("Charging", ignoreCase = true)
+    /** "#111" out of "... #111 SMP PREEMPT ..." */
+    val buildNumber: Int? get() = Regex("#(\\d+)").find(kernelVersion)?.groupValues?.get(1)?.toIntOrNull()
     val healthPercent get() =
         if (chargeFullDesignUah > 0) (chargeFullUah * 100 / chargeFullDesignUah).toInt() else 0
     val chargeLimitOn get() = chargeEnd in 1..99
 }
+
+/** Values for the Tuning tab, read when it opens and after each change */
+data class Tuning(
+    val cpus: List<CpuCluster> = emptyList(),
+    val gpuGovernor: String = "",
+    /** Frequencies in Hz, index = power level (0 is the fastest) */
+    val gpuFreqsHz: List<Long> = emptyList(),
+    val gpuMaxLevel: Int = 0,
+    val gpuMinLevel: Int = 0,
+    val swappiness: Int = 0,
+    val vfsCachePressure: Int = 0,
+    val dirtyRatio: Int = 0,
+    val mglruOn: Boolean = false,
+    val mglruSupported: Boolean = false,
+    val ioScheduler: String = "",
+    val ioSchedulers: List<String> = emptyList(),
+    val readAheadKb: Int = 0,
+    val tcp: String = "",
+    val tcpChoices: List<String> = emptyList(),
+    val energyAware: Boolean = false,
+    val zramAlgo: String = "",
+    val zramSizeBytes: Long = 0,
+)

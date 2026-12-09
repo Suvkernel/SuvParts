@@ -2,118 +2,168 @@ package com.suvkernel.suvparts.data
 
 import com.suvkernel.suvparts.root.RootShell
 
-/** Reads and writes Suvkernel's controls through the root shell */
+/** Suvkernel's controls: what to read, and how to change each one */
 object KernelRepo {
     const val CHARGE_LIMIT_MIN = 55
     const val CHARGE_LIMIT_OFF = 100
     const val DC_THRESHOLD_MIN = 200
     const val DC_THRESHOLD_MAX = 800
 
-    private val readList = linkedMapOf(
-        "release" to Nodes.OSRELEASE,
-        "version" to Nodes.VERSION,
-        "dc" to Nodes.DC_DIMMING,
-        "dc_thr" to Nodes.DC_THRESHOLD,
-        "chg_end" to Nodes.CHARGE_END,
-        "chg_start" to Nodes.CHARGE_START,
-        "cap" to Nodes.CAPACITY,
-        "status" to Nodes.STATUS,
-        "b_cur" to Nodes.BATT_CURRENT,
-        "b_volt" to Nodes.BATT_VOLTAGE,
-        "b_pow" to Nodes.BATT_POWER,
-        "b_temp" to Nodes.BATT_TEMP,
-        "cycles" to Nodes.CYCLES,
-        "full" to Nodes.CHARGE_FULL,
-        "full_design" to Nodes.CHARGE_FULL_DESIGN,
-        "health" to Nodes.HEALTH,
-        "u_on" to Nodes.USB_ONLINE,
-        "u_volt" to Nodes.USB_VOLTAGE,
-        "u_cur" to Nodes.USB_CURRENT,
-        "u_pow" to Nodes.USB_POWER,
-        "u_type" to Nodes.USB_TYPE,
-        "z_algo" to Nodes.ZRAM_ALGO,
-        "z_recomp" to Nodes.ZRAM_RECOMP,
-        "z_mm" to Nodes.ZRAM_MM_STAT,
-    )
+    private val cpuLiveFiles = Nodes.CPU_POLICIES.map { (p, _) -> Nodes.cpu(p, "scaling_cur_freq") }
 
-    /** One shell line per file: key=first line of the file (empty if unreadable) */
-    private val readScript = buildString {
-        readList.forEach { (key, path) ->
-            append("printf '%s=%s\\n' $key \"\$(head -n1 $path 2>/dev/null)\";")
-        }
-        append("grep -E '^(MemTotal|MemAvailable):' ${Nodes.MEMINFO}")
-    }
+    private val liveFiles = listOf(
+        Nodes.OSRELEASE, Nodes.VERSION, Nodes.UPTIME, Nodes.MEMINFO,
+        Nodes.DC_DIMMING, Nodes.DC_THRESHOLD, Nodes.CHARGE_END, Nodes.CHARGE_START,
+        Nodes.CAPACITY, Nodes.STATUS, Nodes.BATT_CURRENT, Nodes.BATT_VOLTAGE, Nodes.BATT_POWER,
+        Nodes.BATT_TEMP, Nodes.BOARD_TEMP, Nodes.CYCLES, Nodes.CHARGE_FULL, Nodes.CHARGE_FULL_DESIGN,
+        Nodes.HEALTH, Nodes.USB_ONLINE, Nodes.USB_VOLTAGE, Nodes.USB_CURRENT, Nodes.USB_POWER,
+        Nodes.USB_TYPE, Nodes.GPU_MODEL, Nodes.GPU_CLOCK, Nodes.GPU_BUSY,
+        Nodes.ZRAM_ALGO, Nodes.ZRAM_RECOMP, Nodes.ZRAM_MM_STAT,
+    ) + cpuLiveFiles
 
     suspend fun snapshot(): Snapshot? {
-        val result = RootShell.run(readScript)
-        if (!result.ok) return null
-        val v = HashMap<String, String>()
-        result.out.forEach { line ->
-            val mem = Regex("^(MemTotal|MemAvailable):\\s+(\\d+)").find(line)
-            if (mem != null) {
-                v[mem.groupValues[1]] = mem.groupValues[2]
-            } else {
-                val eq = line.indexOf('=')
-                if (eq > 0) v[line.substring(0, eq)] = line.substring(eq + 1).trim()
-            }
-        }
-        val zram = v["z_mm"].orEmpty().trim().split(Regex("\\s+"))
+        val v = SysFs.readMany(liveFiles)
+        if (v.isEmpty()) return null
+        fun s(p: String) = v[p].orEmpty().lineSequence().firstOrNull().orEmpty().trim()
+        fun l(p: String) = s(p).toLongOrNull() ?: 0
+        fun i(p: String) = s(p).toIntOrNull() ?: 0
+        val mem = v[Nodes.MEMINFO].orEmpty()
+        fun memKb(key: String) =
+            Regex("^$key:\\s+(\\d+)", RegexOption.MULTILINE).find(mem)?.groupValues?.get(1)?.toLongOrNull() ?: 0
+        val zram = s(Nodes.ZRAM_MM_STAT).split(Regex("\\s+"))
         return Snapshot(
-            kernelRelease = v["release"].orEmpty(),
-            kernelBuild = v["version"].orEmpty().substringAfter("#", "").let {
-                if (it.isEmpty()) "" else "#$it"
+            kernelRelease = s(Nodes.OSRELEASE),
+            kernelVersion = s(Nodes.VERSION),
+            uptimeSec = s(Nodes.UPTIME).substringBefore('.').toLongOrNull() ?: 0,
+            dcSupported = v[Nodes.DC_DIMMING] != null,
+            dcEnabled = s(Nodes.DC_DIMMING) == "Y" || s(Nodes.DC_DIMMING) == "1",
+            dcThreshold = i(Nodes.DC_THRESHOLD),
+            chargeLimitSupported = s(Nodes.CHARGE_END).toIntOrNull() != null,
+            chargeEnd = s(Nodes.CHARGE_END).toIntOrNull() ?: CHARGE_LIMIT_OFF,
+            chargeStart = i(Nodes.CHARGE_START),
+            capacity = i(Nodes.CAPACITY),
+            status = s(Nodes.STATUS),
+            battCurrentUa = l(Nodes.BATT_CURRENT),
+            battVoltageUv = l(Nodes.BATT_VOLTAGE),
+            battPowerUw = l(Nodes.BATT_POWER),
+            battTempDeciC = i(Nodes.BATT_TEMP),
+            boardTempMilliC = i(Nodes.BOARD_TEMP),
+            cycles = i(Nodes.CYCLES),
+            chargeFullUah = l(Nodes.CHARGE_FULL),
+            chargeFullDesignUah = l(Nodes.CHARGE_FULL_DESIGN),
+            health = s(Nodes.HEALTH),
+            usbOnline = s(Nodes.USB_ONLINE) == "1",
+            usbVoltageUv = l(Nodes.USB_VOLTAGE),
+            usbCurrentUa = l(Nodes.USB_CURRENT),
+            usbPowerUw = l(Nodes.USB_POWER),
+            usbType = SysFs.selected(v[Nodes.USB_TYPE]),
+            cpus = Nodes.CPU_POLICIES.map { (p, name) ->
+                CpuCluster(p, name, curKhz = l(Nodes.cpu(p, "scaling_cur_freq")))
             },
-            dcSupported = v["dc"].orEmpty().isNotEmpty(),
-            dcEnabled = v["dc"] == "Y" || v["dc"] == "1",
-            dcThreshold = v["dc_thr"]?.toIntOrNull() ?: 0,
-            chargeLimitSupported = v["chg_end"]?.toIntOrNull() != null,
-            chargeEnd = v["chg_end"]?.toIntOrNull() ?: CHARGE_LIMIT_OFF,
-            chargeStart = v["chg_start"]?.toIntOrNull() ?: 0,
-            capacity = v["cap"]?.toIntOrNull() ?: 0,
-            status = v["status"].orEmpty(),
-            battCurrentUa = v["b_cur"]?.toLongOrNull() ?: 0,
-            battVoltageUv = v["b_volt"]?.toLongOrNull() ?: 0,
-            battPowerUw = v["b_pow"]?.toLongOrNull() ?: 0,
-            battTempDeciC = v["b_temp"]?.toIntOrNull() ?: 0,
-            cycles = v["cycles"]?.toIntOrNull() ?: 0,
-            chargeFullUah = v["full"]?.toLongOrNull() ?: 0,
-            chargeFullDesignUah = v["full_design"]?.toLongOrNull() ?: 0,
-            health = v["health"].orEmpty(),
-            usbOnline = v["u_on"] == "1",
-            usbVoltageUv = v["u_volt"]?.toLongOrNull() ?: 0,
-            usbCurrentUa = v["u_cur"]?.toLongOrNull() ?: 0,
-            usbPowerUw = v["u_pow"]?.toLongOrNull() ?: 0,
-            usbType = Regex("\\[(\\w+)]").find(v["u_type"].orEmpty())?.groupValues?.get(1).orEmpty(),
-            zramAlgo = Regex("\\[([\\w-]+)]").find(v["z_algo"].orEmpty())?.groupValues?.get(1).orEmpty(),
-            zramRecompAlgo = Regex("\\[([\\w-]+)]").find(v["z_recomp"].orEmpty())?.groupValues?.get(1).orEmpty(),
+            gpuModel = s(Nodes.GPU_MODEL),
+            gpuClockHz = l(Nodes.GPU_CLOCK),
+            gpuBusyPercent = s(Nodes.GPU_BUSY).filter { it.isDigit() }.toIntOrNull() ?: 0,
+            zramAlgo = SysFs.selected(v[Nodes.ZRAM_ALGO]),
+            zramRecompAlgo = SysFs.selected(v[Nodes.ZRAM_RECOMP]),
             zramOrigBytes = zram.getOrNull(0)?.toLongOrNull() ?: 0,
             zramComprBytes = zram.getOrNull(1)?.toLongOrNull() ?: 0,
-            memTotalKb = v["MemTotal"]?.toLongOrNull() ?: 0,
-            memAvailableKb = v["MemAvailable"]?.toLongOrNull() ?: 0,
+            memTotalKb = memKb("MemTotal"),
+            memAvailableKb = memKb("MemAvailable"),
         )
     }
 
-    private suspend fun write(path: String, value: String) =
-        RootShell.run("echo $value > $path").ok
+    private val tuningFiles = Nodes.CPU_POLICIES.flatMap { (p, _) ->
+        listOf("scaling_governor", "scaling_available_governors", "scaling_min_freq",
+            "scaling_max_freq", "scaling_available_frequencies").map { Nodes.cpu(p, it) }
+    } + listOf(
+        Nodes.GPU_GOVERNOR, Nodes.GPU_FREQS, Nodes.GPU_MAX_PWRLEVEL, Nodes.GPU_MIN_PWRLEVEL,
+        Nodes.SWAPPINESS, Nodes.VFS_CACHE_PRESSURE, Nodes.DIRTY_RATIO, Nodes.MGLRU,
+        Nodes.ioScheduler(Nodes.BLOCK_DEVICES.first()), Nodes.readAhead(Nodes.BLOCK_DEVICES.first()),
+        Nodes.TCP_CONGESTION, Nodes.TCP_AVAILABLE, Nodes.SCHED_ENERGY_AWARE,
+        Nodes.ZRAM_ALGO, Nodes.ZRAM_SIZE,
+    )
+
+    suspend fun tuning(): Tuning? {
+        val v = SysFs.readMany(tuningFiles)
+        if (v.isEmpty()) return null
+        fun s(p: String) = v[p].orEmpty().trim()
+        fun i(p: String) = s(p).toIntOrNull() ?: 0
+        val dev = Nodes.BLOCK_DEVICES.first()
+        val mglru = s(Nodes.MGLRU)
+        return Tuning(
+            cpus = Nodes.CPU_POLICIES.map { (p, name) ->
+                CpuCluster(
+                    policy = p, name = name,
+                    governor = s(Nodes.cpu(p, "scaling_governor")),
+                    governors = SysFs.choices(v[Nodes.cpu(p, "scaling_available_governors")]),
+                    minKhz = s(Nodes.cpu(p, "scaling_min_freq")).toLongOrNull() ?: 0,
+                    maxKhz = s(Nodes.cpu(p, "scaling_max_freq")).toLongOrNull() ?: 0,
+                    freqsKhz = SysFs.choices(v[Nodes.cpu(p, "scaling_available_frequencies")])
+                        .mapNotNull { it.toLongOrNull() }.sorted(),
+                )
+            },
+            gpuGovernor = s(Nodes.GPU_GOVERNOR),
+            gpuFreqsHz = SysFs.choices(v[Nodes.GPU_FREQS]).mapNotNull { it.toLongOrNull() }.sortedDescending(),
+            gpuMaxLevel = i(Nodes.GPU_MAX_PWRLEVEL),
+            gpuMinLevel = i(Nodes.GPU_MIN_PWRLEVEL),
+            swappiness = i(Nodes.SWAPPINESS),
+            vfsCachePressure = i(Nodes.VFS_CACHE_PRESSURE),
+            dirtyRatio = i(Nodes.DIRTY_RATIO),
+            mglruSupported = v[Nodes.MGLRU] != null,
+            mglruOn = mglru.isNotEmpty() && mglru != "0x0000" && mglru != "0",
+            ioScheduler = SysFs.selected(v[Nodes.ioScheduler(dev)]),
+            ioSchedulers = SysFs.choices(v[Nodes.ioScheduler(dev)]),
+            readAheadKb = i(Nodes.readAhead(dev)),
+            tcp = s(Nodes.TCP_CONGESTION),
+            tcpChoices = SysFs.choices(v[Nodes.TCP_AVAILABLE]),
+            energyAware = s(Nodes.SCHED_ENERGY_AWARE) == "1",
+            zramAlgo = SysFs.selected(v[Nodes.ZRAM_ALGO]),
+            zramSizeBytes = s(Nodes.ZRAM_SIZE).toLongOrNull() ?: 0,
+        )
+    }
 
     /** The kernel applies DC dimming on the next backlight write; repeat the current one */
     private const val NUDGE_BACKLIGHT =
-        "b=/sys/class/backlight/panel0-backlight/brightness; " +
-            "c=\$(cat \$b); [ \"\$c\" -gt 0 ] && echo \$c > \$b"
+        "b=${Nodes.BACKLIGHT}; c=\$(cat \$b); [ \"\$c\" -gt 0 ] && echo \$c > \$b"
 
     suspend fun setDcDimming(on: Boolean): Boolean {
-        val ok = write(Nodes.DC_DIMMING, if (on) "1" else "0")
+        val ok = SysFs.write(Nodes.DC_DIMMING, if (on) "1" else "0")
         if (ok) RootShell.run(NUDGE_BACKLIGHT)
         return ok
     }
 
     suspend fun setDcThreshold(level: Int): Boolean {
-        val ok = write(Nodes.DC_THRESHOLD, level.coerceIn(DC_THRESHOLD_MIN, DC_THRESHOLD_MAX).toString())
+        val ok = SysFs.write(Nodes.DC_THRESHOLD, level.coerceIn(DC_THRESHOLD_MIN, DC_THRESHOLD_MAX).toString())
         if (ok) RootShell.run(NUDGE_BACKLIGHT)
         return ok
     }
 
     /** [percent] of 100 turns the limit off */
     suspend fun setChargeLimit(percent: Int): Boolean =
-        write(Nodes.CHARGE_END, percent.coerceIn(CHARGE_LIMIT_MIN, CHARGE_LIMIT_OFF).toString())
+        SysFs.write(Nodes.CHARGE_END, percent.coerceIn(CHARGE_LIMIT_MIN, CHARGE_LIMIT_OFF).toString())
+
+    /** Files a tuning change writes, with their values; saved so boot can repeat them */
+    fun cpuGovernor(policy: Int, gov: String) = mapOf(Nodes.cpu(policy, "scaling_governor") to gov)
+    fun cpuMax(policy: Int, khz: Long) = mapOf(Nodes.cpu(policy, "scaling_max_freq") to khz.toString())
+    fun cpuMin(policy: Int, khz: Long) = mapOf(Nodes.cpu(policy, "scaling_min_freq") to khz.toString())
+    fun gpuMaxLevel(level: Int) = mapOf(Nodes.GPU_MAX_PWRLEVEL to level.toString())
+    fun gpuMinLevel(level: Int) = mapOf(Nodes.GPU_MIN_PWRLEVEL to level.toString())
+    fun swappiness(v: Int) = mapOf(Nodes.SWAPPINESS to v.toString())
+    fun vfsCachePressure(v: Int) = mapOf(Nodes.VFS_CACHE_PRESSURE to v.toString())
+    fun dirtyRatio(v: Int) = mapOf(Nodes.DIRTY_RATIO to v.toString())
+    fun mglru(on: Boolean) = mapOf(Nodes.MGLRU to if (on) "y" else "n")
+    fun ioScheduler(s: String) = Nodes.BLOCK_DEVICES.associate { Nodes.ioScheduler(it) to s }
+    fun readAhead(kb: Int) = Nodes.BLOCK_DEVICES.associate { Nodes.readAhead(it) to kb.toString() }
+    fun tcp(algo: String) = mapOf(Nodes.TCP_CONGESTION to algo)
+    fun energyAware(on: Boolean) = mapOf(Nodes.SCHED_ENERGY_AWARE to if (on) "1" else "0")
+
+    /**
+     * Writes each file; a LUN that does not exist is skipped. Returns the files
+     * that took the value.
+     */
+    suspend fun writeAll(values: Map<String, String>): Map<String, String> {
+        val ok = LinkedHashMap<String, String>()
+        for ((path, value) in values) if (SysFs.write(path, value)) ok[path] = value
+        return ok
+    }
 }
