@@ -1,5 +1,11 @@
 package com.suvkernel.suvparts.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.pm.PackageManager
+import android.Manifest
 import com.suvkernel.suvparts.data.SmartCharge
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +54,7 @@ fun powerTab(vm: MainViewModel, open: (Tool) -> Unit): LazyListScope.() -> Unit 
             if (s.usbOnline) "${s.usbType.ifEmpty { "charger" }} · ${s.capacity}%" else "on battery · ${s.capacity}%")
     }
     item { LivePowerPanel(snapOf(vm)) }
+    item { MonitorPanel(vm) }
     item { SectionLabel(1, stringResource(R.string.sec_charging)) }
     item { ChargeGraphPanel(vm) }
     item { ChargeLimitPanel(snapOf(vm), vm.lastChargeLimit, vm::setChargeLimitOn, vm::setChargeLimit) }
@@ -216,5 +223,29 @@ private fun SmartChargePanel(vm: MainViewModel) {
             dismissButton = { TextButton({ picking = false }) { Text(stringResource(R.string.cancel)) } },
             containerColor = Ink.Panel,
         )
+    }
+}
+
+@Composable
+private fun MonitorPanel(vm: MainViewModel) {
+    val on by vm.monitor.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.setMonitor(true)
+    }
+    Panel(stringResource(R.string.monitor_title), explain(R.string.ex_monitor, R.string.ex_monitor_when, R.string.ex_monitor_default)) {
+        SwitchRow(stringResource(R.string.monitor_switch),
+            stringResource(if (on) R.string.monitor_on else R.string.monitor_off), checked = on,
+            onChange = { want ->
+                val allowed = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+                if (want && !allowed) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.setMonitor(want)
+            })
+        if (!on) return@Panel
+        val lines by vm.monitorLines.collectAsStateWithLifecycle()
+        lines?.let { l ->
+            Text(l.title, fontFamily = Mono, color = Ink.Lime, fontSize = 13.sp)
+            Text(l.big, fontFamily = Mono, color = Ink.Text, fontSize = 12.sp, lineHeight = 18.sp)
+        }
     }
 }

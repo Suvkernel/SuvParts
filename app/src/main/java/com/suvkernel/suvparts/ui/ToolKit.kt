@@ -96,14 +96,15 @@ private const val DETAIL_INLINE_CHARS = 22
 
 /** A label and value; a long value goes on its own line under the label */
 @Composable
-fun DetailRow(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color = Ink.Text) {
+fun DetailRow(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color = Ink.Text,
+              modifier: Modifier = Modifier) {
     if (value.length <= DETAIL_INLINE_CHARS) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Ink.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
             Text(value, color = valueColor, fontFamily = Mono, fontSize = 14.sp)
         }
     } else {
-        Column(Modifier.fillMaxWidth()) {
+        Column(modifier.fillMaxWidth()) {
             Text(label, color = Ink.Muted, fontSize = 15.sp)
             Text(value, color = valueColor, fontFamily = Mono, fontSize = 13.sp, lineHeight = 18.sp)
         }

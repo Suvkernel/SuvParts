@@ -104,10 +104,11 @@ fun SectionLabel(index: Int, text: String) {
  */
 @Composable
 fun Panel(title: String? = null, explain: Explain? = null, accent: Boolean = false,
-          content: @Composable () -> Unit) {
+          onOpen: (() -> Unit)? = null, content: @Composable () -> Unit) {
     var open by rememberSaveable(title) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(PanelShape).background(Ink.Panel)
+            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
             .border(BorderStroke(1.dp, if (accent) Ink.LimeDim else Ink.Line), PanelShape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -116,12 +117,18 @@ fun Panel(title: String? = null, explain: Explain? = null, accent: Boolean = fal
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 if (explain != null) HelpDot(open) { open = !open }
+                if (onOpen != null) Text("→", fontFamily = Mono, color = Ink.Lime, fontSize = 20.sp,
+                    modifier = Modifier.padding(start = 10.dp))
             }
         }
         if (explain != null) {
             AnimatedVisibility(open) { ExplainBox(explain) }
         }
         content()
+        if (onOpen != null && title == null) {
+            Text(stringResource(R.string.details_more), fontFamily = Mono, color = Ink.Lime, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.End))
+        }
     }
 }
 

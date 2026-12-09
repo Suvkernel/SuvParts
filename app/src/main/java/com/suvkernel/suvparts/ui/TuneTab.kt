@@ -121,9 +121,12 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
 @Composable
 private fun ProfilesPanel(onPick: (Profile) -> Unit) {
     Panel(stringResource(R.string.profiles_title), explain(R.string.ex_profiles, R.string.ex_profiles_when), accent = true) {
-        // Same height for all three, whatever the text length
+        // Two by two, each row the same height whatever the text length
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileTile(Profile.Default, stringResource(R.string.profile_default), stringResource(R.string.profile_default_hint), onPick)
             ProfileTile(Profile.Battery, stringResource(R.string.profile_battery), stringResource(R.string.profile_battery_hint), onPick)
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProfileTile(Profile.Balanced, stringResource(R.string.profile_balanced), stringResource(R.string.profile_balanced_hint), onPick)
             ProfileTile(Profile.Gaming, stringResource(R.string.profile_gaming), stringResource(R.string.profile_gaming_hint), onPick)
         }
@@ -134,7 +137,7 @@ private fun ProfilesPanel(onPick: (Profile) -> Unit) {
 private fun androidx.compose.foundation.layout.RowScope.ProfileTile(
     p: Profile, name: String, hint: String, onPick: (Profile) -> Unit,
 ) {
-    val color = when (p) { Profile.Battery -> Ink.Sky; Profile.Balanced -> Ink.Lime; Profile.Gaming -> Ink.Amber }
+    val color = when (p) { Profile.Default -> Ink.Text; Profile.Battery -> Ink.Sky; Profile.Balanced -> Ink.Lime; Profile.Gaming -> Ink.Amber }
     Column(
         Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Ink.Raised)
             .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(16.dp))

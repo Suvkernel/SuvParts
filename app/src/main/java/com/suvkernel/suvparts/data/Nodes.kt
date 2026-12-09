@@ -35,7 +35,8 @@ object Nodes {
 
     /** cpufreq policies on SM7325: little cores 0-3, big 4-6, prime 7 */
     val CPU_POLICIES = listOf(0 to "Little (0–3)", 4 to "Big (4–6)", 7 to "Prime (7)")
-    fun cpu(policy: Int, file: String) = "/sys/devices/system/cpu/cpufreq/policy$policy/$file"
+    const val CPUFREQ = "/sys/devices/system/cpu/cpufreq"
+    fun cpu(policy: Int, file: String) = "$CPUFREQ/policy$policy/$file"
 
     private const val GPU = "/sys/class/kgsl/kgsl-3d0"
     const val GPU_CLOCK = "$GPU/gpuclk"

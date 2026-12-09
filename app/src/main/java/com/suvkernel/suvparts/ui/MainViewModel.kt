@@ -1,5 +1,10 @@
 package com.suvkernel.suvparts.ui
 
+import com.suvkernel.suvparts.monitor.MonitorText
+import com.suvkernel.suvparts.monitor.DrainStats
+import com.suvkernel.suvparts.monitor.Gauge
+import com.suvkernel.suvparts.monitor.BatteryMonitor
+import com.suvkernel.suvparts.data.InfoDetail
 import com.suvkernel.suvparts.R
 import com.suvkernel.suvparts.data.Drain
 import com.suvkernel.suvparts.data.SmartCharge
@@ -81,6 +86,9 @@ data class NodeValue(val path: String, val value: String?, val saved: Boolean)
 
 /** Android gives each user a block of this many uids; the app id is the uid within it */
 private const val PER_USER_RANGE = 100_000
+
+/** Twice: a lower max only takes once the min under it has come down, and the other way round */
+private const val DEFAULT_PASSES = 2
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
@@ -177,11 +185,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Detect.Result.Ok -> Gate.Ready
             }
             if (_gate.value == Gate.Ready) ChargeLog.ensureRunning()
+            if (prefs.batteryMonitor) BatteryMonitor.start(getApplication())
         }
     }
 
     suspend fun refreshLive() {
-        KernelRepo.snapshot()?.let { _snap.value = it }
+        KernelRepo.snapshot()?.let {
+            _snap.value = it
+            // The monitor has no root to read this itself
+            if (it.chargeFullUah > 0 && it.chargeFullUah != prefs.chargeFullUah) prefs.chargeFullUah = it.chargeFullUah
+        }
+        refreshMonitor()
     }
 
     fun loadTuning() {
@@ -245,6 +259,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { _smart.update { it.copy(state = SmartCharge.state()) } }
     }
 
+    // ---- Card details ----
+
+    private val _detail = MutableStateFlow<List<InfoDetail.Section>?>(null)
+    val detail: StateFlow<List<InfoDetail.Section>?> = _detail.asStateFlow()
+
+    fun clearDetail() { _detail.value = null }
+
+    suspend fun loadDetail(kind: InfoDetail.Kind) {
+        val rows = InfoDetail.read(kind).toMutableList()
+        if (kind == InfoDetail.Kind.Sleep) {
+            // Time asleep comes from the clocks, not a file
+            val total = SystemClock.elapsedRealtime(); val awake = SystemClock.uptimeMillis()
+            rows.add(0, InfoDetail.Section("Since boot", listOf(
+                InfoDetail.Row("Deep sleep", String.format(java.util.Locale.US, "%.0f%%", (total - awake) * 100f / total)),
+                InfoDetail.Row("Asleep", duration((total - awake) / 1000)),
+                InfoDetail.Row("Awake", duration(awake / 1000)),
+            )))
+        }
+        _detail.value = rows
+    }
+
     // ---- Battery use by app ----
 
     data class AppUse(val use: Drain.Use, val label: String, val icon: Drawable?)
@@ -286,6 +321,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } ?: return AppUse(u, pm.getNameForUid(u.uid) ?: "uid ${u.uid}", null)
         val name = pm.getApplicationLabel(info).toString() + if (pkgs.size > 1) " +${pkgs.size - 1}" else ""
         return AppUse(u, name, pm.getApplicationIcon(info))
+    }
+
+    // ---- Battery monitor ----
+
+    private val _monitor = MutableStateFlow(prefs.batteryMonitor)
+    val monitor: StateFlow<Boolean> = _monitor.asStateFlow()
+
+    private val _monitorLines = MutableStateFlow<MonitorText.Lines?>(null)
+    val monitorLines: StateFlow<MonitorText.Lines?> = _monitorLines.asStateFlow()
+
+    /** The same figures the notification shows, for the Power tab */
+    private suspend fun refreshMonitor() {
+        if (!prefs.batteryMonitor) { _monitorLines.value = null; return }
+        val app = getApplication<Application>()
+        val g = Gauge.read(app)
+        val plugged = _snap.value.usbOnline
+        _monitorLines.value = MonitorText.lines(app, g, DrainStats(app).totals(g.remainingUah),
+            prefs.chargeFullUah, plugged, 0)
+    }
+
+    fun setMonitor(on: Boolean) {
+        prefs.batteryMonitor = on
+        _monitor.value = on
+        if (on) BatteryMonitor.start(getApplication()) else BatteryMonitor.stop(getApplication())
     }
 
     fun setInputSuspend(on: Boolean) = launchThen(live = true) { KernelRepo.setInputSuspend(on) }
@@ -445,7 +504,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyProfile(p: KernelRepo.Profile) {
         val t = _tuning.value ?: return
-        apply(KernelRepo.profile(p, t), "${p.name} profile applied")
+        if (p != KernelRepo.Profile.Default) {
+            apply(KernelRepo.profile(p, t), "${p.name} profile applied")
+            return
+        }
+        // Puts the boot values back and stops setting these files at boot
+        val values = KernelRepo.profile(p, t, prefs.bootDefaults)
+        launchThen(tuning = true) {
+            repeat(DEFAULT_PASSES) { KernelRepo.writeAll(values) }
+            values.keys.forEach { prefs.forgetNode(it) }
+            savedChanged()
+            _message.value = if (prefs.bootDefaults.isEmpty())
+                "Full range set. The kernel's own values are recorded on the next boot"
+            else "Kernel default values are back"
+        }
     }
 
     /**

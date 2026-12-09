@@ -38,6 +38,25 @@ class Prefs(context: Context) {
         get() = if (prefs.contains(KEY_FULL_BY)) prefs.getInt(KEY_FULL_BY, 0) else null
         set(value) { prefs.edit().apply { if (value == null) remove(KEY_FULL_BY) else putInt(KEY_FULL_BY, value) }.commit() }
 
+    /** Processor and graphics values the kernel booted with, recorded at boot before anything is applied */
+    var bootDefaults: Map<String, String>
+        get() = prefs.getStringSet(KEY_BOOT_DEFAULTS, emptySet()).orEmpty()
+            .mapNotNull { it.split(RESTORE_SEP, limit = 2).takeIf { p -> p.size == 2 }?.let { p -> p[0] to p[1] } }
+            .toMap()
+        set(value) {
+            prefs.edit().putStringSet(KEY_BOOT_DEFAULTS, value.map { (k, v) -> "$k$RESTORE_SEP$v" }.toSet()).commit()
+        }
+
+    /** Battery monitor notification; off until turned on */
+    var batteryMonitor: Boolean
+        get() = prefs.getBoolean(KEY_MONITOR, false)
+        set(value) { prefs.edit().putBoolean(KEY_MONITOR, value).commit() }
+
+    /** Full-charge capacity from the gauge, µAh, for the monitor, which runs without root */
+    var chargeFullUah: Long
+        get() = prefs.getLong(KEY_FULL_UAH, 0)
+        set(value) = update { putLong(KEY_FULL_UAH, value) }
+
     /** Kernel files set from the Tuning tab or the node editor, path to value */
     val savedNodes: Map<String, String>
         get() = prefs.all.filterKeys { it.startsWith(NODE_PREFIX) }
@@ -107,10 +126,17 @@ class Prefs(context: Context) {
         val rules = appRules
         val safety = bootSafety
         val modules = bootModules
+        val defaults = bootDefaults
+        val monitor = batteryMonitor
+        val full = chargeFullUah
         val heat = heatPauseC
         val fullBy = fullByMin
         update { clear() }
         // Smart charging lives with the charging panels and runs outside boot
+        // What the kernel booted with is a fact, not a setting
+        bootDefaults = defaults
+        batteryMonitor = monitor
+        chargeFullUah = full
         heatPauseC = heat
         fullByMin = fullBy
         lastChargeLimit = last
@@ -139,6 +165,9 @@ class Prefs(context: Context) {
         const val KEY_RESTORE = "app_restore"
         const val KEY_BOOT_MODULES = "boot_modules"
         const val KEY_HEAT = "heat_pause_c"
+        const val KEY_BOOT_DEFAULTS = "boot_defaults"
+        const val KEY_MONITOR = "battery_monitor"
+        const val KEY_FULL_UAH = "charge_full_uah"
         const val KEY_FULL_BY = "full_by_min"
         /** Paths never hold a newline, so it can split a path from its value */
         const val RESTORE_SEP = "\n"

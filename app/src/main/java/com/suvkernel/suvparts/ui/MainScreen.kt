@@ -1,5 +1,6 @@
 package com.suvkernel.suvparts.ui
 
+import com.suvkernel.suvparts.data.InfoDetail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,7 +80,11 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 /** Cross-fade between the start-up check and the app */
 private const val FADE_MS = 350
 
-enum class Tool { None, Files, Log, Apps, Modules, Drain }
+enum class Tool(val detail: InfoDetail.Kind? = null) {
+    None, Files, Log, Apps, Modules, Drain,
+    KernelInfo(InfoDetail.Kind.Kernel), BatteryInfo(InfoDetail.Kind.Battery), CpuInfo(InfoDetail.Kind.Processor),
+    HeatInfo(InfoDetail.Kind.Heat), SleepInfo(InfoDetail.Kind.Sleep), MemInfo(InfoDetail.Kind.Memory),
+}
 
 @Composable
 fun MainScreen(vm: MainViewModel = viewModel()) {
@@ -157,12 +162,13 @@ private fun Tabs(vm: MainViewModel) {
         Tool.Modules -> { ModulesScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.Drain -> { DrainScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.None -> Unit
+        else -> tool.detail?.let { DetailScreen(vm, it, onClose = { tool = Tool.None }); return }
     }
 
     // The page is drawn into a backdrop layer so the glass tab bar can blur and bend it
     val backdrop = rememberLayerBackdrop()
     val content: LazyListScope.() -> Unit = when (Tab.entries[tab]) {
-        Tab.Home -> homeTab(vm)
+        Tab.Home -> homeTab(vm, open = { tool = it })
         Tab.Power -> powerTab(vm, open = { tool = it })
         Tab.Display -> displayTab(vm)
         Tab.Tune -> tuneTab(vm, open = { tool = it })

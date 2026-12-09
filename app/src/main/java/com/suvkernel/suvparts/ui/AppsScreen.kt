@@ -132,6 +132,7 @@ private fun ruleSummary(r: AppRule): String = listOfNotNull(
 
 @Composable
 private fun profileName(p: Profile) = stringResource(when (p) {
+    Profile.Default -> R.string.profile_default
     Profile.Battery -> R.string.profile_battery
     Profile.Balanced -> R.string.profile_balanced
     Profile.Gaming -> R.string.profile_gaming

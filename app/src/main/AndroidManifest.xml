@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Test buzz for the vibration strength control -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Battery monitor in the notification shade -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- The per-app list shows apps that have a launcher icon -->
     <queries>
@@ -62,6 +66,16 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/app_watcher" />
+        </service>
+
+        <service
+            android:name=".monitor.BatteryMonitor"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live battery drain monitor shown in the notification shade" />
         </service>
 
         <service

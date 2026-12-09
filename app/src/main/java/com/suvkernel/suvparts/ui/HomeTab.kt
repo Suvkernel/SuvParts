@@ -45,7 +45,7 @@ fun snapOf(vm: MainViewModel): Snapshot {
     return s
 }
 
-fun homeTab(vm: MainViewModel): LazyListScope.() -> Unit = {
+fun homeTab(vm: MainViewModel, open: (Tool) -> Unit): LazyListScope.() -> Unit = {
     item {
         val s = snapOf(vm)
         ScreenHeader(stringResource(R.string.home_title),
@@ -54,24 +54,25 @@ fun homeTab(vm: MainViewModel): LazyListScope.() -> Unit = {
         }
     }
     item { SafetyBanner(vm) }
-    item { HeroPanel(snapOf(vm)) }
+    item { HeroPanel(snapOf(vm)) { open(Tool.BatteryInfo) } }
+    item { KernelPanel(snapOf(vm)) { open(Tool.KernelInfo) } }
     item { SectionLabel(1, stringResource(R.string.sec_processor)) }
-    item { ProcessorPanel(snapOf(vm)) }
-    item { HeatPanel(vm) }
+    item { ProcessorPanel(snapOf(vm)) { open(Tool.CpuInfo) } }
+    item { HeatPanel(vm) { open(Tool.HeatInfo) } }
     item { SectionLabel(2, stringResource(R.string.sec_sleep)) }
-    item { SleepPanel(vm) }
+    item { SleepPanel(vm) { open(Tool.SleepInfo) } }
     item { SectionLabel(3, stringResource(R.string.sec_memory)) }
-    item { MemoryPanel(snapOf(vm)) }
+    item { MemoryPanel(snapOf(vm)) { open(Tool.MemInfo) } }
 }
 
 @Composable
-private fun HeroPanel(s: Snapshot) {
+private fun HeroPanel(s: Snapshot, onOpen: () -> Unit) {
     val color = when {
         s.usbOnline -> Ink.Lime
         s.capacity <= LOW_BATTERY_PERCENT -> Ink.Coral
         else -> Ink.Text
     }
-    Panel(accent = true) {
+    Panel(accent = true, onOpen = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ring(s.capacity / 100f, if (s.usbOnline) Ink.Lime else Ink.Sky, 124.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -97,8 +98,8 @@ private fun HeroPanel(s: Snapshot) {
 }
 
 @Composable
-private fun ProcessorPanel(s: Snapshot) {
-    Panel(stringResource(R.string.cpu_now_title), explain(R.string.ex_cpu_now)) {
+private fun ProcessorPanel(s: Snapshot, onOpen: () -> Unit) {
+    Panel(stringResource(R.string.cpu_now_title), explain(R.string.ex_cpu_now), onOpen = onOpen) {
         s.cpus.forEach { c ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row {
@@ -123,12 +124,12 @@ private fun ProcessorPanel(s: Snapshot) {
 }
 
 @Composable
-private fun SleepPanel(vm: MainViewModel) {
+private fun SleepPanel(vm: MainViewModel, onOpen: () -> Unit) {
     LaunchedEffect(Unit) { vm.loadWakeups() }
     val wakeups by vm.wakeups.collectAsStateWithLifecycle()
     snapOf(vm) // refresh the share once a second along with everything else
     val share = vm.deepSleepShare
-    Panel(stringResource(R.string.sleep_title), explain(R.string.ex_sleep, R.string.ex_sleep_when)) {
+    Panel(stringResource(R.string.sleep_title), explain(R.string.ex_sleep, R.string.ex_sleep_when), onOpen = onOpen) {
         BigNumber(fmt("%.0f", share * 100), stringResource(R.string.sleep_unit),
             if (share >= DEEP_SLEEP_GOOD) Ink.Lime else Ink.Amber)
         Meter(share, if (share >= DEEP_SLEEP_GOOD) Ink.Lime else Ink.Amber)
@@ -151,8 +152,8 @@ private fun SleepPanel(vm: MainViewModel) {
 }
 
 @Composable
-private fun MemoryPanel(s: Snapshot) {
-    Panel(stringResource(R.string.memory_title), explain(R.string.ex_memory)) {
+private fun MemoryPanel(s: Snapshot, onOpen: () -> Unit) {
+    Panel(stringResource(R.string.memory_title), explain(R.string.ex_memory), onOpen = onOpen) {
         val used = (s.memTotalKb - s.memAvailableKb).coerceAtLeast(0)
         Row(verticalAlignment = Alignment.Bottom) {
             BigNumber(fmt("%.1f", used / KB_PER_GB), fmt("/ %.1f GB in use", s.memTotalKb / KB_PER_GB))
@@ -166,6 +167,31 @@ private fun MemoryPanel(s: Snapshot) {
             Reading(stringResource(R.string.memory_zram_saved),
                 fmt("%.1fx smaller", s.zramOrigBytes.toDouble() / s.zramComprBytes), Ink.Lime)
         }
+    }
+}
+
+/** "clang version 22.0.2" → "Clang 22.0.2" */
+private val COMPILER = Regex("(clang|gcc) version ([0-9.]+)")
+private val BUILT = Regex("[A-Z][a-z]{2} ([A-Z][a-z]{2}) +(\\d+) [0-9:]+ [A-Z]+ (\\d{4})")
+
+@Composable
+private fun KernelPanel(s: Snapshot, onOpen: () -> Unit) {
+    Panel(stringResource(R.string.kernel_title), onOpen = onOpen) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            BigNumber(s.kernelRelease.substringBefore('-'), s.kernelRelease.substringAfter('-', ""), Ink.Lime)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            s.buildNumber?.let { Tag("#$it") }
+            if ("PREEMPT" in s.kernelVersion) Tag("PREEMPT", Ink.Sky)
+            if ("SMP" in s.kernelVersion) Tag("SMP", Ink.Sky)
+        }
+        COMPILER.find(s.kernelVersion)?.let {
+            Reading(stringResource(R.string.kernel_compiler), "${it.groupValues[1].replaceFirstChar(Char::uppercase)} ${it.groupValues[2]}")
+        }
+        BUILT.find(s.kernelVersion)?.let {
+            Reading(stringResource(R.string.kernel_built), "${it.groupValues[2]} ${it.groupValues[1]} ${it.groupValues[3]}")
+        }
+        Reading(stringResource(R.string.kernel_uptime), duration(s.uptimeSec))
     }
 }
 
@@ -192,7 +218,7 @@ private const val HOT_C = 50f
 private const val HEAT_SPOTS_SHOWN = 6
 
 @Composable
-private fun HeatPanel(vm: MainViewModel) {
+private fun HeatPanel(vm: MainViewModel, onOpen: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Only while the app is on screen
     LaunchedEffect(lifecycle) {
@@ -210,7 +236,7 @@ private fun HeatPanel(vm: MainViewModel) {
         c.maxKhz in 1 until c.topKhz && Nodes.cpu(c.policy, "scaling_max_freq") !in saved
     }
     Panel(stringResource(R.string.heat_title), explain(R.string.ex_heat, R.string.ex_heat_when),
-        accent = limits.isNotEmpty() || romCaps.isNotEmpty()) {
+        accent = limits.isNotEmpty() || romCaps.isNotEmpty(), onOpen = onOpen) {
         romCaps.forEach { c ->
             Reading(stringResource(R.string.heat_rom_cap, c.name), fmt("%s / %s", ghz(c.maxKhz), ghz(c.topKhz)), Ink.Amber)
         }

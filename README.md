@@ -53,6 +53,15 @@ that opens three short notes: what it does, when to change it, and the default.
     breadcrumbs. Tap a file for its full value; writable ones can be changed,
     with the accepted values as chips (governors, frequencies, schedulers), and
     kept for every boot.
+  - **Card details**: every Home card (kernel, battery, processor, heat,
+    sleep, memory) opens a full screen of live kernel values, searchable and
+    copyable.
+  - **Battery monitor**: a notification with live current, power and
+    temperature, and screen-on / screen-off drain, deep sleep and awake time
+    since unplug, from the fuel gauge's 1 mAh counter. Refreshes only while the
+    screen is on.
+  - **Kernel default profile**: puts back the processor and graphics values the
+    kernel booted with (recorded at boot) and stops setting them.
   - **Smart charging**: pause charging while the battery is hot, and hold at the
     charge limit overnight, then fill to 100% by a set time. Runs in the charge
     log loop, so it works with the app closed.

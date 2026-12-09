@@ -174,7 +174,21 @@ object KernelRepo {
     /** Not kept for boot: a phone that boots and won't charge would look broken */
     suspend fun setInputSuspend(on: Boolean) = SysFs.write(Nodes.INPUT_SUSPEND, if (on) "1" else "0")
 
-    enum class Profile { Battery, Balanced, Gaming }
+    enum class Profile { Default, Battery, Balanced, Gaming }
+
+    /**
+     * The processor and graphics values the kernel booted with, read at boot
+     * before SuvParts writes anything; the Kernel default profile puts them back.
+     */
+    suspend fun readBootDefaults(): Map<String, String> {
+        val files = "scaling_governor scaling_max_freq scaling_min_freq"
+        val script = "for p in ${Nodes.CPUFREQ}/policy*; do for f in $files; do " +
+            "v=; read -r v < \$p/\$f && echo \"\$p/\$f=\$v\"; done; done; " +
+            "for f in ${Nodes.GPU_MAX_PWRLEVEL} ${Nodes.GPU_MIN_PWRLEVEL}; do v=; read -r v < \$f && echo \"\$f=\$v\"; done"
+        return RootShell.run(script).out.mapNotNull { l ->
+            l.split('=', limit = 2).takeIf { it.size == 2 && it[1].isNotBlank() }?.let { it[0] to it[1].trim() }
+        }.toMap()
+    }
 
     /** Share of the top frequency each profile allows, per cluster type */
     private const val BATTERY_LITTLE_CAP = 0.85
@@ -186,8 +200,10 @@ object KernelRepo {
      * Files and values for a profile, worked out from the frequencies this
      * phone really has. Balanced is the kernel's own full range.
      */
-    fun profile(p: Profile, t: Tuning): Map<String, String> {
+    fun profile(p: Profile, t: Tuning, bootDefaults: Map<String, String> = emptyMap()): Map<String, String> {
         val out = LinkedHashMap<String, String>()
+        // Until a boot has recorded them, the kernel default is the full range, like Balanced
+        val defaults = p == Profile.Default && bootDefaults.isNotEmpty()
         t.cpus.forEach { c ->
             val f = c.freqsKhz
             if (f.isEmpty()) return@forEach
@@ -197,21 +213,34 @@ object KernelRepo {
             fun atLeast(share: Double) = f.firstOrNull { it >= top * share } ?: f.last()
             val (min, max) = when (p) {
                 Profile.Battery -> f.first() to atMost(if (little) BATTERY_LITTLE_CAP else BATTERY_BIG_CAP)
-                Profile.Balanced -> f.first() to top
+                Profile.Default, Profile.Balanced -> f.first() to top
                 Profile.Gaming -> atLeast(if (little) GAMING_LITTLE_FLOOR else GAMING_BIG_FLOOR) to top
             }
-            if ("schedutil" in c.governors) out[Nodes.cpu(c.policy, "scaling_governor")] = "schedutil"
+            val gov = Nodes.cpu(c.policy, "scaling_governor")
+            val maxF = Nodes.cpu(c.policy, "scaling_max_freq")
+            val minF = Nodes.cpu(c.policy, "scaling_min_freq")
+            if (defaults) {
+                bootDefaults[gov]?.let { out[gov] = it }
+                out[maxF] = bootDefaults[maxF] ?: top.toString()
+                out[minF] = bootDefaults[minF] ?: f.first().toString()
+                return@forEach
+            }
+            if ("schedutil" in c.governors) out[gov] = "schedutil"
             // Max first so a raised min never sits above the old max
-            out[Nodes.cpu(c.policy, "scaling_max_freq")] = max.toString()
-            out[Nodes.cpu(c.policy, "scaling_min_freq")] = min.toString()
+            out[maxF] = max.toString()
+            out[minF] = min.toString()
         }
         val levels = t.gpuFreqsHz.size
         if (levels > 0) {
             val slowest = levels - 1
             val (gMax, gMin) = when (p) {
                 Profile.Battery -> minOf(1, slowest) to slowest
-                Profile.Balanced -> 0 to slowest
+                Profile.Default, Profile.Balanced -> 0 to slowest
                 Profile.Gaming -> 0 to minOf(1, slowest)
+            }.let { (mx, mn) ->
+                if (!defaults) mx to mn
+                else (bootDefaults[Nodes.GPU_MAX_PWRLEVEL]?.toIntOrNull() ?: mx) to
+                    (bootDefaults[Nodes.GPU_MIN_PWRLEVEL]?.toIntOrNull() ?: mn)
             }
             out[Nodes.GPU_MAX_PWRLEVEL] = gMax.toString()
             out[Nodes.GPU_MIN_PWRLEVEL] = gMin.toString()

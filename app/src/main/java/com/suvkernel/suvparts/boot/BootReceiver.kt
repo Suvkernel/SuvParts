@@ -1,5 +1,6 @@
 package com.suvkernel.suvparts.boot
 
+import com.suvkernel.suvparts.monitor.BatteryMonitor
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -31,7 +32,12 @@ class BootReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 ChargeLog.ensureRunning()
-                when (BootSafety.decide(context, prefs)) {
+                if (prefs.batteryMonitor) BatteryMonitor.start(context)
+                val decision = BootSafety.decide(context, prefs)
+                if (decision == BootSafety.Decision.AlreadyApplied) return@launch
+                // What the kernel booted with, before anything of ours is written
+                KernelRepo.readBootDefaults().takeIf { it.isNotEmpty() }?.let { prefs.bootDefaults = it }
+                when (decision) {
                     BootSafety.Decision.AlreadyApplied -> return@launch
                     BootSafety.Decision.Skip -> {
                         Log.w(TAG, "Boot safety is holding the saved settings back")
