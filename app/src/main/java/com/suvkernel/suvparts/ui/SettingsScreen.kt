@@ -82,6 +82,7 @@ fun SettingsScreen(vm: MainViewModel, onClose: () -> Unit) {
                     stringResource(if (look.materialYou) R.string.look_you_on else R.string.look_you_off),
                     checked = look.materialYou, onChange = { Look.setMaterialYou(prefs, it) })
             }
+            LanguagePanel()
             KernelDefaultsPanel(vm)
             BackupPanel(vm)
             Box(Modifier.navigationBarsPadding().padding(4.dp))
@@ -150,4 +151,28 @@ private fun BackupPanel(vm: MainViewModel) {
         confirmButton = { TextButton(onClick = vm::importSettings) { Text(stringResource(R.string.settings_backup_apply)) } },
         dismissButton = { TextButton(onClick = vm::cancelImport) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** Languages the app is translated into; "" follows the phone */
+private val APP_LANGUAGES = listOf("", "en", "ru")
+
+/** The app's own language, set through Android's per-app language setting */
+@Composable
+private fun LanguagePanel() {
+    val context = LocalContext.current
+    val lm = remember { context.getSystemService(android.app.LocaleManager::class.java) }
+    var current by remember { mutableStateOf(lm.applicationLocales.get(0)?.language.orEmpty()) }
+    val names = mapOf(
+        "" to stringResource(R.string.lang_system),
+        "en" to "English",
+        "ru" to "Русский",
+    )
+    Panel(stringResource(R.string.lang_title)) {
+        Chips(APP_LANGUAGES, current.takeIf { it in APP_LANGUAGES } ?: "", { names.getValue(it) }) { tag ->
+            current = tag
+            // Android restarts the screen in the new language
+            lm.applicationLocales = if (tag.isEmpty()) android.os.LocaleList.getEmptyLocaleList()
+                else android.os.LocaleList.forLanguageTags(tag)
+        }
+    }
 }

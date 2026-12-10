@@ -121,6 +121,11 @@ private const val PER_USER_RANGE = 100_000
 private const val DEFAULT_PASSES = 2
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
+    /** A message in the user's language */
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+    /** English text from the data and update code, in the user's language when known */
+    private fun trText(text: String): String = Tr.of(getApplication(), text)
+
     private val prefs = Prefs(app)
     private val otaDir = File(app.cacheDir, "ota")
     private val appOtaDir = File(app.cacheDir, "app-ota")
@@ -348,7 +353,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 InfoDetail.Row("Awake", duration(awake / 1000)),
             )))
         }
-        _detail.value = rows
+        // Labels come from the kernel scripts in English; show them in the user's language
+        _detail.value = rows.map { s ->
+            s.copy(title = trText(s.title), rows = s.rows.map { it.copy(label = trText(it.label), value = trText(it.value)) })
+        }
     }
 
     // ---- Battery use by app ----
@@ -369,7 +377,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetDrain() {
         viewModelScope.launch {
-            if (Drain.reset()) _message.value = "Counting battery use from now"
+            if (Drain.reset()) _message.value = str(R.string.msg_drain_reset)
             loadDrain()
         }
     }
@@ -466,7 +474,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _safetyTripped.value = false
         viewModelScope.launch {
             repeat(APPLY_PASSES) { KernelRepo.writeAll(prefs.savedNodes) }
-            _message.value = "Saved settings applied again"
+            _message.value = str(R.string.msg_saved_applied)
         }
     }
 
@@ -503,7 +511,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ok = KernelRepo.writeAll(values)
             prefs.saveNodes(ok)
             savedChanged()
-            if (ok.isEmpty() && values.isNotEmpty()) _message.value = "The driver refused that value"
+            if (ok.isEmpty() && values.isNotEmpty()) _message.value = str(R.string.msg_driver_refused)
             _feel.value = Hardware.feel()
         }
     }
@@ -524,7 +532,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setHaptic(kind: Haptics.Kind, level: Haptics.Level) {
         viewModelScope.launch {
             if (Haptics.set(kind, level)) _haptics.update { it + (kind to level) }
-            else _message.value = "Android did not take that vibration level"
+            else _message.value = str(R.string.msg_vibration_refused)
         }
     }
 
@@ -536,7 +544,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setWatcher(on: Boolean) {
         viewModelScope.launch {
-            if (!PerApp.setWatcher(getApplication(), on)) _message.value = "Could not change the app watcher"
+            if (!PerApp.setWatcher(getApplication(), on)) _message.value = str(R.string.msg_watcher_failed)
             refreshWatcher()
         }
     }
@@ -575,7 +583,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _backup.update { it.copy(busy = true) }
             val ok = KernelBackup.save(installedLabel())
             _backup.value = BackupState(KernelBackup.info(), loaded = true)
-            _message.value = if (ok) "Kernel ${installedLabel()} backed up" else "Backup failed"
+            _message.value = if (ok) str(R.string.msg_backup_done, installedLabel()) else str(R.string.msg_backup_failed)
         }
     }
 
@@ -584,7 +592,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _backup.update { it.copy(busy = true) }
             val ok = KernelBackup.restore()
             _backup.update { it.copy(busy = false, restored = ok) }
-            if (!ok) _message.value = "Restore failed: the backup did not pass its check, nothing was written"
+            if (!ok) _message.value = str(R.string.msg_restore_failed)
         }
     }
 
@@ -610,8 +618,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             values.keys.forEach { prefs.forgetNode(it) }
             savedChanged()
             _message.value = if (prefs.bootDefaults.isEmpty())
-                "Full range set. The kernel's own values are recorded on the next boot"
-            else "Kernel default values are back"
+                str(R.string.msg_defaults_full_range)
+            else str(R.string.msg_defaults_back)
         }
     }
 
@@ -625,7 +633,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ok = KernelRepo.writeAll(values)
         prefs.saveNodes(ok)
         savedChanged()
-        _message.value = if (ok.isEmpty()) "The kernel refused that value" else done
+        _message.value = if (ok.isEmpty()) str(R.string.msg_kernel_refused) else done
     }
 
     /** Puts the kernel's own values back now, then forgets the saved settings */
@@ -697,7 +705,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSaved() {
         prefs.clearAll()
         savedChanged()
-        _message.value = "Saved settings cleared. Kernel defaults come back after a reboot."
+        _message.value = str(R.string.msg_saved_cleared)
         loadNodes()
     }
 
@@ -753,7 +761,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun moduleJob(block: suspend () -> String) {
         viewModelScope.launch {
             _moduleBusy.value = true
-            _message.value = block()
+            _message.value = trText(block())
             _moduleBusy.value = false
             loadModules()
         }
@@ -771,7 +779,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setModuleParam(module: String, param: String, value: String) {
         viewModelScope.launch {
             val ok = Modules.setParam(module, param, value)
-            _message.value = if (ok) "$param set to $value" else "The kernel refused \"$value\" for $param"
+            _message.value = if (ok) str(R.string.msg_param_set, param, value) else str(R.string.msg_value_refused, value, param)
             _moduleDetails.value = Modules.details(module)
         }
     }
@@ -787,7 +795,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 app.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } != null
             }.getOrDefault(false)
         }
-        if (!copied) return@moduleJob "Could not read $name"
+        if (!copied) return@moduleJob str(R.string.msg_read_failed, name)
         val err = Modules.addToLibrary(tmp.absolutePath, name)
         tmp.delete()
         err?.let { "$name was not added: $it" } ?: "$name added to the library"
@@ -840,7 +848,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun writeNode(path: String, value: String, keep: Boolean) {
         if (!isEditable(path)) {
-            _message.value = "Only files under /sys and /proc/sys can be changed"
+            _message.value = str(R.string.msg_nodes_only_sys)
             return
         }
         viewModelScope.launch {
@@ -849,7 +857,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (ok && keep) prefs.saveNodes(mapOf(path to value))
             savedChanged()
             if (ok && !keep) prefs.forgetNode(path)
-            _message.value = if (ok) null else "The kernel refused \"$value\" for $path"
+            _message.value = if (ok) null else str(R.string.msg_value_refused, value, path)
             loadNodes(path)
             refreshFolder(path)
         }
@@ -876,7 +884,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _ota.value = OtaState.Checking
             _ota.value = runCatching { KernelOta.latest() }.fold(
                 onSuccess = { r -> OtaState.Found(r, _snap.value.buildNumber) },
-                onFailure = { OtaState.Failed(it.message ?: "Could not reach GitHub") },
+                onFailure = { OtaState.Failed(trText(it.message ?: "Could not reach GitHub")) },
             )
         }
     }
@@ -889,7 +897,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 KernelOta.download(r, otaDir) { p -> _ota.value = OtaState.Downloading(r, p) }
             }.fold(
                 onSuccess = { OtaState.Ready(r, it) },
-                onFailure = { OtaState.Failed(it.message ?: "Download failed") },
+                onFailure = { OtaState.Failed(trText(it.message ?: "Download failed")) },
             )
         }
     }
@@ -920,7 +928,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _zip.value = ZipState.Reading
             _zip.value = runCatching { ZipFlash.read(getApplication(), uri, zipDir) }
-                .fold({ ZipState.Ready(it) }, { ZipState.Failed(it.message ?: "Could not read the zip") })
+                .fold({ ZipState.Ready(it) }, { ZipState.Failed(trText(it.message ?: "Could not read the zip")) })
         }
     }
 
@@ -997,7 +1005,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _appOta.value = AppOtaState.Checking
             _appOta.value = runCatching { AppOta.latest() }.fold(
                 onSuccess = { AppOtaState.Found(it, AppOta.installedVersion(getApplication())) },
-                onFailure = { AppOtaState.Failed(it.message ?: "Could not reach GitHub") },
+                onFailure = { AppOtaState.Failed(trText(it.message ?: "Could not reach GitHub")) },
             )
         }
     }
@@ -1011,7 +1019,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val apk = runCatching {
                 AppOta.download(r, appOtaDir) { p -> _appOta.value = AppOtaState.Downloading(r, p) }
             }.getOrElse {
-                _appOta.value = AppOtaState.Failed(it.message ?: "Download failed")
+                _appOta.value = AppOtaState.Failed(trText(it.message ?: "Download failed"))
                 return@launch
             }
             if (!AppOta.sameSigner(app, apk)) {

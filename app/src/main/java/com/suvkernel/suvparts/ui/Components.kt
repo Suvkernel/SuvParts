@@ -451,3 +451,16 @@ fun SweepBar(modifier: Modifier = Modifier) {
             size = Size(size.width * SWEEP_WIDTH, size.height), cornerRadius = CornerRadius(size.height / 2))
     }
 }
+
+/** Asks before a change that can make the phone hot, slow, stop charging or fail to boot */
+@Composable
+fun RiskDialog(text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Ink.Panel,
+        title = { Text(stringResource(R.string.risk_title)) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(stringResource(R.string.risk_go), color = Ink.Coral) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}

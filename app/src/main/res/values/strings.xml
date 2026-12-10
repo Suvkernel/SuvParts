@@ -138,6 +138,18 @@
     <string formatted="false" name="ex_charge_limit_default">Off. A good limit is 80%.</string>
 
     <string name="input_title">Charger power</string>
+    <string name="risk_title">Are you sure?</string>
+    <string name="risk_go">Change anyway</string>
+    <string name="risk_governor">Only schedutil follows the load. Other governors can hold the cores at full speed, which heats the phone and drains the battery, or leave them slow.</string>
+    <string name="risk_cpu_min">A higher minimum keeps these cores fast even when idle and with the screen off: more heat and faster drain.</string>
+    <string name="risk_cpu_max">A cap this low makes apps, scrolling and the camera noticeably slower.</string>
+    <string name="risk_gpu_min">A higher graphics minimum keeps the GPU fast even on the home screen: more heat and faster drain.</string>
+    <string name="risk_eas">Without energy-aware scheduling, tasks land on the big cores more often and the battery drains faster.</string>
+    <string name="risk_thp">Always-on huge pages can waste memory, so apps get closed in the background more often.</string>
+    <string name="risk_safety">With boot safety off, a setting that crashes the phone is applied again at every boot, and you may need recovery to get out.</string>
+    <string name="risk_idle">Idle cores will wake every 4 ms again while the screen is off. In tests that raised screen-off drain noticeably.</string>
+    <string name="risk_input">The phone will not charge, even while plugged in, until you turn this off or restart.</string>
+    <string name="risk_node_keep">This value will be written at every boot. A wrong value can make the phone unstable or stop it from booting.</string>
     <string name="input_switch">Ignore the charger</string>
     <string name="input_on_hint">The charger is plugged in but not used. Running on battery.</string>
     <string name="input_off_hint">The charger powers the phone and charges the battery as usual.</string>
@@ -696,4 +708,22 @@
     <string name="backup_restored_msg">Backup restored, %1$d kernel files set</string>
     <string name="ex_settings_backup">The file holds tuning values, the look, per-app rules, charging, alerts and boot modules. Facts about this phone and boot are left out.</string>
     <string name="ex_settings_backup_when">Before a ROM change or a factory reset, or to copy your setup to another phone with Suvkernel.</string>
+    <string name="msg_drain_reset">Counting battery use from now</string>
+    <string name="msg_saved_applied">Saved settings applied again</string>
+    <string name="msg_driver_refused">The driver refused that value</string>
+    <string name="msg_vibration_refused">Android did not take that vibration level</string>
+    <string name="msg_watcher_failed">Could not change the app watcher</string>
+    <string name="msg_backup_done">Kernel %1$s backed up</string>
+    <string name="msg_backup_failed">Backup failed</string>
+    <string name="msg_restore_failed">Restore failed: the backup did not pass its check, nothing was written</string>
+    <string name="msg_defaults_full_range">Full range set. The kernel\'s own values are recorded on the next boot</string>
+    <string name="msg_defaults_back">Kernel default values are back</string>
+    <string name="msg_kernel_refused">The kernel refused that value</string>
+    <string name="msg_saved_cleared">Saved settings cleared. Kernel defaults come back after a reboot.</string>
+    <string name="msg_param_set">%1$s set to %2$s</string>
+    <string name="msg_value_refused">The kernel refused \"%1$s\" for %2$s</string>
+    <string name="msg_read_failed">Could not read %1$s</string>
+    <string name="msg_nodes_only_sys">Only files under /sys and /proc/sys can be changed</string>
+    <string name="lang_title">Language</string>
+    <string name="lang_system">Phone language</string>
 </resources>

@@ -312,6 +312,7 @@ private fun FileSheet(vm: MainViewModel, path: String, saved: Boolean, writable:
         mutableStateOf(com.suvkernel.suvparts.data.SysFs.selected(current).ifEmpty { current?.lineSequence()?.firstOrNull().orEmpty() })
     }
     var keep by rememberSaveable(path) { mutableStateOf(saved) }
+    var askKeep by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -343,9 +344,11 @@ private fun FileSheet(vm: MainViewModel, path: String, saved: Boolean, writable:
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Ink.Lime, unfocusedBorderColor = Ink.Line,
                         focusedLabelColor = Ink.Lime, cursorColor = Ink.Lime))
                 SwitchRow(stringResource(R.string.nodes_keep), stringResource(R.string.files_keep_hint), keep, onChange = { keep = it })
+                if (askKeep) RiskDialog(stringResource(R.string.risk_node_keep),
+                    onConfirm = { vm.writeNode(path, value.trim(), true); onDismiss() }, onDismiss = { askKeep = false })
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionButton(stringResource(R.string.nodes_write), enabled = loaded && value.isNotBlank()) {
-                        vm.writeNode(path, value.trim(), keep); onDismiss()
+                        if (keep) askKeep = true else { vm.writeNode(path, value.trim(), false); onDismiss() }
                     }
                     if (saved) ActionButton(stringResource(R.string.nodes_forget), primary = false) {
                         vm.forgetNode(path); onDismiss()

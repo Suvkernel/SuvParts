@@ -142,7 +142,7 @@ private fun SleepPanel(vm: MainViewModel, onOpen: () -> Unit) {
             wakeups.forEach { w ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(w.plain ?: w.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(w.plain?.let { tr(it) } ?: w.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (w.plain != null) Text(w.name, fontFamily = Mono, fontSize = 11.sp, color = Ink.Faint,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

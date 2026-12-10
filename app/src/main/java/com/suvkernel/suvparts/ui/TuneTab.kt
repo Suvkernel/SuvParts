@@ -19,6 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
@@ -30,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.suvkernel.suvparts.R
 import com.suvkernel.suvparts.data.KernelRepo
 import com.suvkernel.suvparts.data.KernelRepo.Profile
+import com.suvkernel.suvparts.data.Nodes
 import com.suvkernel.suvparts.data.Tuning
 
 /**
@@ -52,6 +56,45 @@ private const val DIRTY_RATIO_STEP = 5
 private val PAGE_CLUSTER_RANGE = 0..3
 private const val BYTES_PER_GB = 1073741824.0
 
+/** Governors that pin the clock (powersave at the lowest, userspace wherever it was); not offered */
+private val HIDDEN_GOVERNORS = setOf("powersave", "userspace")
+/** Only schedutil follows the load; picking another one asks first */
+private const val SAFE_GOVERNOR = "schedutil"
+/** A CPU cap below this share of the top clock asks first: apps get visibly slower */
+private const val CPU_MAX_WARN_PERCENT = 60
+
+/**
+ * The warning for a tuning change that moves towards heat, drain or lag, or
+ * null when it is harmless. Moving back towards the safe side never asks.
+ */
+private fun tuningRisk(values: Map<String, String>, t: Tuning): Int? {
+    for ((path, value) in values) {
+        for (c in t.cpus) {
+            val khz = value.toLongOrNull()
+            when (path) {
+                Nodes.cpu(c.policy, "scaling_governor") ->
+                    if (value != c.governor && value != SAFE_GOVERNOR) return R.string.risk_governor
+                Nodes.cpu(c.policy, "scaling_min_freq") ->
+                    if (khz != null && khz > c.minKhz && khz > (c.freqsKhz.firstOrNull() ?: 0)) return R.string.risk_cpu_min
+                Nodes.cpu(c.policy, "scaling_max_freq") -> {
+                    val top = c.freqsKhz.lastOrNull() ?: continue
+                    if (khz != null && khz < c.maxKhz && khz * 100 < top * CPU_MAX_WARN_PERCENT) return R.string.risk_cpu_max
+                }
+            }
+        }
+        when (path) {
+            Nodes.GPU_MIN_PWRLEVEL -> {
+                val level = value.toIntOrNull()
+                if (level != null && level < t.gpuMinLevel && level < t.gpuFreqsHz.lastIndex) return R.string.risk_gpu_min
+            }
+            Nodes.SCHED_ENERGY_AWARE -> if (value == "0") return R.string.risk_eas
+            Nodes.THP -> if (value == "always" && t.thp != "always") return R.string.risk_thp
+            Nodes.TEO_SCREEN_OFF_TICK -> if (value == "N" && t.teoScreenOffTick == true) return R.string.risk_idle
+        }
+    }
+    return null
+}
+
 fun tuneTab(vm: MainViewModel, open: (Tool) -> Unit): LazyListScope.() -> Unit = {
     item { ScreenHeader(stringResource(R.string.tab_tuning), stringResource(R.string.tune_sub)) }
     item { TuneBody(vm, open) }
@@ -66,7 +109,13 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
         Loader(stringResource(R.string.loading_tuning))
         return
     }
-    val apply: (Map<String, String>) -> Unit = { vm.apply(it) }
+    // A risky change waits here for the user to confirm it
+    var pending by remember { mutableStateOf<Pair<Int, () -> Unit>?>(null) }
+    val apply: (Map<String, String>) -> Unit = { v ->
+        val risk = tuningRisk(v, t)
+        if (risk == null) vm.apply(v) else pending = risk to { vm.apply(v) }
+    }
+    pending?.let { (risk, go) -> RiskDialog(stringResource(risk), onConfirm = go, onDismiss = { pending = null }) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Hint(stringResource(R.string.tuning_hint))
         ProfilesPanel(vm.activeProfile(t), vm::applyProfile)
@@ -74,7 +123,8 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
         SectionLabel(1, stringResource(R.string.sec_processor))
         t.cpus.forEach { c ->
             Panel(c.name, if (c.policy == 0) explain(R.string.ex_cpu, R.string.ex_cpu_when, R.string.ex_cpu_default) else null) {
-                Choice(stringResource(R.string.cpu_governor), c.governor, c.governors, { it }) {
+                Choice(stringResource(R.string.cpu_governor), c.governor,
+                    c.governors.filter { it !in HIDDEN_GOVERNORS || it == c.governor }, { it }) {
                     apply(KernelRepo.cpuGovernor(c.policy, it))
                 }
                 PickerRow(stringResource(R.string.cpu_max), c.maxKhz, c.freqsKhz.filter { it >= c.minKhz }, ::mhz) {
@@ -143,7 +193,9 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
         Panel(stringResource(R.string.safety_switch_title), explain(R.string.ex_safety, R.string.ex_safety_when, R.string.ex_safety_default)) {
             SwitchRow(stringResource(R.string.safety_switch),
                 stringResource(if (safety) R.string.safety_switch_on else R.string.safety_switch_off),
-                safety, onChange = vm::setBootSafety)
+                safety, onChange = { on ->
+                    if (on) vm.setBootSafety(true) else pending = R.string.risk_safety to { vm.setBootSafety(false) }
+                })
         }
     }
 }

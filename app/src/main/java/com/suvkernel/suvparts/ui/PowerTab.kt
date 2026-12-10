@@ -136,9 +136,11 @@ private fun ChargerInputPanel(s: Snapshot, onChange: (Boolean) -> Unit) {
             NotInBuild(stringResource(R.string.missing_input))
             return@Panel
         }
+        var ask by remember { mutableStateOf(false) }
         SwitchRow(stringResource(R.string.input_switch),
             stringResource(if (s.inputSuspended) R.string.input_on_hint else R.string.input_off_hint),
-            checked = s.inputSuspended, onChange = onChange)
+            checked = s.inputSuspended, onChange = { on -> if (on) ask = true else onChange(false) })
+        if (ask) RiskDialog(stringResource(R.string.risk_input), onConfirm = { onChange(true) }, onDismiss = { ask = false })
         if (s.inputSuspended) Hint(stringResource(R.string.input_warning), Ink.Amber)
     }
 }
