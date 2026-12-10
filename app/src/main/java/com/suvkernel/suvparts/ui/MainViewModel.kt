@@ -29,6 +29,7 @@ import com.suvkernel.suvparts.data.Detect
 import com.suvkernel.suvparts.data.Hardware
 import com.suvkernel.suvparts.data.Thermal
 import com.suvkernel.suvparts.ota.KernelBackup
+import com.suvkernel.suvparts.ota.ZipFlash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.suvkernel.suvparts.data.Insights
@@ -89,6 +90,16 @@ sealed interface AppOtaState {
 }
 
 /** The kernel copy kept for a rollback, and what is happening with it */
+/** A kernel zip picked by hand, from reading it to flashing it */
+sealed interface ZipState {
+    data object Idle : ZipState
+    data object Reading : ZipState
+    data class Failed(val message: String) : ZipState
+    data class Ready(val info: ZipFlash.Info) : ZipState
+    data class Flashing(val info: ZipFlash.Info) : ZipState
+    data class Flashed(val info: ZipFlash.Info, val ok: Boolean, val log: List<String>) : ZipState
+}
+
 data class BackupState(
     val info: KernelBackup.Info? = null,
     val loaded: Boolean = false,
@@ -897,6 +908,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _ota.value = OtaState.Flashed(r, res.ok, res.log)
             loadBackup()
         }
+    }
+
+    // ---- Flash a kernel zip by hand ----
+
+    private val _zip = MutableStateFlow<ZipState>(ZipState.Idle)
+    val zip: StateFlow<ZipState> = _zip.asStateFlow()
+    private val zipDir get() = File(getApplication<Application>().cacheDir, "zipflash")
+
+    fun pickZip(uri: Uri) {
+        viewModelScope.launch {
+            _zip.value = ZipState.Reading
+            _zip.value = runCatching { ZipFlash.read(getApplication(), uri, zipDir) }
+                .fold({ ZipState.Ready(it) }, { ZipState.Failed(it.message ?: "Could not read the zip") })
+        }
+    }
+
+    fun flashZip() {
+        val info = (_zip.value as? ZipState.Ready)?.info ?: return
+        viewModelScope.launch {
+            _zip.value = ZipState.Flashing(info)
+            val res = KernelOta.flash(info.file, installedLabel())
+            info.file.delete()
+            _zip.value = ZipState.Flashed(info, res.ok, res.log)
+            loadBackup()
+        }
+    }
+
+    fun clearZip() {
+        zipDir.listFiles()?.forEach { it.delete() }
+        _zip.value = ZipState.Idle
     }
 
     fun setUpdateAlerts(on: Boolean) {

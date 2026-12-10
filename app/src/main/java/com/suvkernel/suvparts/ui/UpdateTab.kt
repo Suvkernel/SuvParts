@@ -1,5 +1,7 @@
 package com.suvkernel.suvparts.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +36,7 @@ fun updateTab(vm: MainViewModel): LazyListScope.() -> Unit = {
         ScreenHeader(stringResource(R.string.tab_update), "installed · build #${s.buildNumber ?: "?"}")
     }
     item { UpdatePanel(vm) }
+    item { ZipFlashPanel(vm) }
     item { AppUpdatePanel(vm) }
     item { AlertsPanel(vm) }
     item { BackupPanel(vm) }
@@ -190,6 +193,72 @@ private fun AlertsPanel(vm: MainViewModel) {
 
 /** Each release's notes are cut here in the list; the full text is on GitHub */
 private const val ENTRY_PREVIEW_CHARS = 600
+
+/** zip files, and the generic type some file managers report for them */
+private val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+
+@Composable
+private fun ZipFlashPanel(vm: MainViewModel) {
+    val z by vm.zip.collectAsStateWithLifecycle()
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::pickZip) }
+    Panel(stringResource(R.string.zip_title), explain(R.string.ex_zip, R.string.ex_zip_when), accent = z is ZipState.Ready) {
+        when (val s = z) {
+            ZipState.Idle -> {
+                Hint(stringResource(R.string.zip_hint))
+                ActionButton(stringResource(R.string.zip_pick), primary = false) { pick.launch(ZIP_TYPES) }
+            }
+            ZipState.Reading -> {
+                Hint(stringResource(R.string.zip_reading))
+                Progress()
+            }
+            is ZipState.Failed -> {
+                Hint(s.message, Ink.Coral)
+                ActionButton(stringResource(R.string.zip_pick), primary = false) { pick.launch(ZIP_TYPES) }
+            }
+            is ZipState.Ready -> {
+                val i = s.info
+                Tag(stringResource(if (i.suvkernel) R.string.zip_tag_suvkernel else R.string.zip_tag_other),
+                    if (i.suvkernel) Ink.Lime else Ink.Sky)
+                Text(i.kernel ?: i.name, fontSize = 18.sp)
+                Reading(stringResource(R.string.zip_file), i.name)
+                Reading(stringResource(R.string.ota_size), fmt("%.1f MB", i.bytes / BYTES_PER_MB))
+                if (i.devices.isNotEmpty()) Reading(stringResource(R.string.zip_devices), i.devices.distinct().joinToString(", "))
+                if (!i.fitsPhone) Hint(stringResource(if (i.deviceCheck) R.string.zip_wrong_device_blocked
+                    else R.string.zip_wrong_device), Ink.Coral)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActionButton(stringResource(R.string.ota_flash), enabled = i.fitsPhone || !i.deviceCheck) { confirm = true }
+                    ActionButton(stringResource(R.string.cancel), primary = false, onClick = vm::clearZip)
+                }
+                if (confirm) {
+                    AlertDialog(
+                        onDismissRequest = { confirm = false },
+                        containerColor = Ink.Panel,
+                        title = { Text(stringResource(R.string.zip_confirm_title, i.kernel ?: i.name)) },
+                        text = { Text(stringResource(if (i.suvkernel) R.string.zip_confirm_body else R.string.zip_confirm_body_other)) },
+                        confirmButton = {
+                            TextButton(onClick = { confirm = false; vm.flashZip() }) { Text(stringResource(R.string.ota_flash)) }
+                        },
+                        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+                    )
+                }
+            }
+            is ZipState.Flashing -> {
+                Hint(stringResource(R.string.ota_flashing), Ink.Amber)
+                Progress()
+            }
+            is ZipState.Flashed -> {
+                if (s.ok) Tag(stringResource(R.string.ota_tag_flashed)) else Tag(stringResource(R.string.ota_tag_failed), Ink.Coral)
+                Hint(stringResource(if (s.ok) R.string.zip_flashed else R.string.ota_flash_failed), if (s.ok) Ink.Text else Ink.Coral)
+                Text(s.log.takeLast(FLASH_LOG_LINES).joinToString("\n"), fontFamily = Mono, fontSize = 11.sp, color = Ink.Muted)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (s.ok) ActionButton(stringResource(R.string.ota_reboot), onClick = vm::reboot)
+                    ActionButton(stringResource(R.string.ota_done), primary = false, onClick = vm::clearZip)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun BackupPanel(vm: MainViewModel) {
