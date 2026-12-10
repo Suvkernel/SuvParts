@@ -37,6 +37,9 @@ object Nodes {
     val CPU_POLICIES = listOf(0 to "Little (0–3)", 4 to "Big (4–6)", 7 to "Prime (7)")
     const val CPUFREQ = "/sys/devices/system/cpu/cpufreq"
     fun cpu(policy: Int, file: String) = "$CPUFREQ/policy$policy/$file"
+    /** Suvkernel splits schedutil's rate limit into a climb and a fall */
+    fun upRate(policy: Int) = cpu(policy, "schedutil/up_rate_limit_us")
+    fun downRate(policy: Int) = cpu(policy, "schedutil/down_rate_limit_us")
 
     private const val GPU = "/sys/class/kgsl/kgsl-3d0"
     const val GPU_CLOCK = "$GPU/gpuclk"

@@ -83,7 +83,8 @@ object KernelRepo {
 
     private val tuningFiles = Nodes.CPU_POLICIES.flatMap { (p, _) ->
         listOf("scaling_governor", "scaling_available_governors", "scaling_min_freq",
-            "scaling_max_freq", "scaling_available_frequencies").map { Nodes.cpu(p, it) }
+            "scaling_max_freq", "scaling_available_frequencies").map { Nodes.cpu(p, it) } +
+            listOf(Nodes.upRate(p), Nodes.downRate(p))
     } + listOf(
         Nodes.GPU_GOVERNOR, Nodes.GPU_FREQS, Nodes.GPU_MAX_PWRLEVEL, Nodes.GPU_MIN_PWRLEVEL,
         Nodes.SWAPPINESS, Nodes.VFS_CACHE_PRESSURE, Nodes.DIRTY_RATIO, Nodes.MGLRU,
@@ -110,6 +111,8 @@ object KernelRepo {
                     maxKhz = s(Nodes.cpu(p, "scaling_max_freq")).toLongOrNull() ?: 0,
                     freqsKhz = SysFs.choices(v[Nodes.cpu(p, "scaling_available_frequencies")])
                         .mapNotNull { it.toLongOrNull() }.sorted(),
+                    upRateUs = v[Nodes.upRate(p)]?.trim()?.toIntOrNull(),
+                    downRateUs = v[Nodes.downRate(p)]?.trim()?.toIntOrNull(),
                 )
             },
             gpuGovernor = s(Nodes.GPU_GOVERNOR),
@@ -160,6 +163,8 @@ object KernelRepo {
     /** Files a tuning change writes, with their values; saved so boot can repeat them */
     fun cpuGovernor(policy: Int, gov: String) = mapOf(Nodes.cpu(policy, "scaling_governor") to gov)
     fun cpuMax(policy: Int, khz: Long) = mapOf(Nodes.cpu(policy, "scaling_max_freq") to khz.toString())
+    fun upRate(policy: Int, us: Int) = mapOf(Nodes.upRate(policy) to us.toString())
+    fun downRate(policy: Int, us: Int) = mapOf(Nodes.downRate(policy) to us.toString())
     fun cpuMin(policy: Int, khz: Long) = mapOf(Nodes.cpu(policy, "scaling_min_freq") to khz.toString())
     fun gpuMaxLevel(level: Int) = mapOf(Nodes.GPU_MAX_PWRLEVEL to level.toString())
     fun gpuMinLevel(level: Int) = mapOf(Nodes.GPU_MIN_PWRLEVEL to level.toString())

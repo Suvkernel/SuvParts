@@ -32,6 +32,14 @@ import com.suvkernel.suvparts.data.KernelRepo
 import com.suvkernel.suvparts.data.KernelRepo.Profile
 import com.suvkernel.suvparts.data.Tuning
 
+/**
+ * schedutil waits to offer, in µs. 1 ms is the driver's own delay; Suvkernel
+ * climbs after 2 ms and falls after 1 ms for battery.
+ */
+private val RATE_CHOICES_US = listOf(500, 1000, 2000, 4000, 8000)
+
+private fun rateLabel(us: Int) = if (us % 1000 == 0) "${us / 1000} ms" else "%.1f ms".format(us / 1000f)
+
 /** Queue disciplines built into Suvkernel; fq is what bbr is designed around */
 private val QDISC_CHOICES = listOf("pfifo_fast", "fq_codel", "fq")
 private val READ_AHEAD_CHOICES_KB = listOf(128, 256, 512, 1024, 2048)
@@ -74,6 +82,13 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
                 }
                 PickerRow(stringResource(R.string.cpu_min), c.minKhz, c.freqsKhz.filter { it <= c.maxKhz }, ::mhz) {
                     apply(KernelRepo.cpuMin(c.policy, it))
+                }
+                if (c.governor == "schedutil" && c.upRateUs != null && c.downRateUs != null) {
+                    Choice(stringResource(R.string.cpu_up_rate), c.upRateUs, (RATE_CHOICES_US + c.upRateUs).distinct().sorted(),
+                        ::rateLabel) { apply(KernelRepo.upRate(c.policy, it)) }
+                    Choice(stringResource(R.string.cpu_down_rate), c.downRateUs, (RATE_CHOICES_US + c.downRateUs).distinct().sorted(),
+                        ::rateLabel) { apply(KernelRepo.downRate(c.policy, it)) }
+                    if (c.policy == 0) Hint(stringResource(R.string.cpu_rate_hint))
                 }
             }
         }

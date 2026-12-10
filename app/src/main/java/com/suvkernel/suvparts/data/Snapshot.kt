@@ -11,6 +11,9 @@ data class CpuCluster(
     /** Fastest the hardware can go, whatever the current cap */
     val topKhz: Long = 0,
     val freqsKhz: List<Long> = emptyList(),
+    /** schedutil's wait before raising or lowering the clock; null without Suvkernel's split limits */
+    val upRateUs: Int? = null,
+    val downRateUs: Int? = null,
 )
 
 /** Live values for the Home and Power tabs, read once a second */

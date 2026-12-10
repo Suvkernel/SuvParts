@@ -588,4 +588,7 @@
     <string name="look_you">Material You colours</string>
     <string name="look_you_on">Colours from your wallpaper</string>
     <string name="look_you_off">The SuvParts lime</string>
+    <string name="cpu_up_rate">Wait before speeding up</string>
+    <string name="cpu_down_rate">Wait before slowing down</string>
+    <string name="cpu_rate_hint">A longer wait before speeding up lets short spikes pass without the costly top speeds; a full core skips it. A shorter wait before slowing down drops the clock as soon as work ends.</string>
 </resources>
