@@ -4,6 +4,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.remember
 import com.suvkernel.suvparts.data.Haptics
+import com.suvkernel.suvparts.data.RefreshRate
 import android.os.VibrationAttributes
 import androidx.compose.foundation.lazy.LazyListScope
 import android.os.VibrationEffect
@@ -32,10 +33,35 @@ fun displayTab(vm: MainViewModel): LazyListScope.() -> Unit = {
         ScreenHeader(stringResource(R.string.tab_display),
             if (s.dcEnabled) "dc dimming on · below ${s.dcThreshold}" else "dc dimming off")
     }
+    item { RefreshPanel(vm) }
     item { DcPanel(snapOf(vm), vm::setDcDimming, vm::setDcThreshold) }
     item { HowDcWorks() }
     item { SectionLabel(1, stringResource(R.string.sec_touch)) }
     item { FeelPanels(vm) }
+}
+
+@Composable
+private fun RefreshPanel(vm: MainViewModel) {
+    LaunchedEffect(Unit) { vm.loadRefresh() }
+    val r by vm.refresh.collectAsStateWithLifecycle()
+    val s = r ?: return
+    Panel(stringResource(R.string.rr_title), explain(R.string.ex_rr, R.string.ex_rr_when, R.string.ex_rr_default),
+        accent = s.mode == RefreshRate.Mode.Adaptive) {
+        val c = LocalContext.current
+        Chips(RefreshRate.Mode.entries, s.mode ?: RefreshRate.Mode.AlwaysHigh, { m ->
+            when (m) {
+                RefreshRate.Mode.Adaptive -> c.getString(R.string.rr_adaptive, s.lowHz, s.highHz)
+                RefreshRate.Mode.AlwaysHigh -> c.getString(R.string.rr_always, s.highHz)
+                RefreshRate.Mode.Saver -> c.getString(R.string.rr_saver, s.lowHz)
+            }
+        }, vm::setRefresh)
+        Reading(stringResource(R.string.rr_now), fmt("%d–%d Hz", s.minHz, s.peakHz))
+        Hint(stringResource(when (s.mode) {
+            RefreshRate.Mode.Adaptive -> R.string.rr_adaptive_hint
+            RefreshRate.Mode.Saver -> R.string.rr_saver_hint
+            else -> R.string.rr_always_hint
+        }))
+    }
 }
 
 @Composable

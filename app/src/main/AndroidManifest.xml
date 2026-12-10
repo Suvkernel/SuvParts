@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Kernel updates come from GitHub releases -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The daily update check waits for a network connection -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Test buzz for the vibration strength control -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Battery monitor in the notification shade -->
@@ -77,6 +79,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live battery drain monitor shown in the notification shade" />
         </service>
+
+        <!-- Daily update check and zram writeback, run when Android finds it cheap -->
+        <service
+            android:name=".jobs.BackgroundJobs"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".tile.DcDimmingTile"

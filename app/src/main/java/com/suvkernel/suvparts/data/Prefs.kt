@@ -140,6 +140,72 @@ class Prefs(context: Context) {
             prefs.edit().putStringSet(KEY_BOOT_MODULES, value.map { (k, v) -> "$k$RESTORE_SEP$v" }.toSet()).commit()
         }
 
+    /** Daily check for new Suvkernel and SuvParts releases, with a notification */
+    var updateAlerts: Boolean
+        get() = prefs.getBoolean(KEY_UPDATE_ALERTS, true)
+        set(value) { prefs.edit().putBoolean(KEY_UPDATE_ALERTS, value).commit() }
+
+    /** Kernel build and app version already announced, so each is announced once */
+    var alertedKernel: Int
+        get() = prefs.getInt(KEY_ALERTED_KERNEL, 0)
+        set(value) { prefs.edit().putInt(KEY_ALERTED_KERNEL, value).commit() }
+    var alertedApp: String
+        get() = prefs.getString(KEY_ALERTED_APP, "").orEmpty()
+        set(value) { prefs.edit().putString(KEY_ALERTED_APP, value).commit() }
+
+    /** Daily zram writeback while charging and idle; off until turned on */
+    var zramWriteback: Boolean
+        get() = prefs.getBoolean(KEY_WRITEBACK, false)
+        set(value) { prefs.edit().putBoolean(KEY_WRITEBACK, value).commit() }
+
+    /** Most the writeback may write to storage per run, MB */
+    var writebackBudgetMb: Int
+        get() = prefs.getInt(KEY_WRITEBACK_MB, DEFAULT_WRITEBACK_MB)
+        set(value) { prefs.edit().putInt(KEY_WRITEBACK_MB, value).commit() }
+
+    /** Last writeback: when it ran (ms) and how many MB it moved to storage */
+    var lastWritebackAt: Long
+        get() = prefs.getLong(KEY_WRITEBACK_AT, 0)
+        set(value) { prefs.edit().putLong(KEY_WRITEBACK_AT, value).commit() }
+    var lastWritebackMb: Int
+        get() = prefs.getInt(KEY_WRITEBACK_LAST_MB, 0)
+        set(value) { prefs.edit().putInt(KEY_WRITEBACK_LAST_MB, value).commit() }
+
+    /** Adds the boot values of files about to be set for the first time, so they can be put back */
+    fun rememberDefaults(values: Map<String, String>) {
+        val known = bootDefaults
+        val add = values.filterKeys { it !in known }
+        if (add.isNotEmpty()) bootDefaults = known + add
+    }
+
+    // ---- Backup ----
+
+    /**
+     * Everything the user chose, by key, with its stored type kept. Facts about
+     * this phone and this boot (boot defaults, crash counters, last alerts) are
+     * left out: they would be wrong on another boot or another phone.
+     */
+    fun exportAll(): Map<String, Any?> = prefs.all.filterKeys { it !in NOT_BACKED_UP }
+
+    /** Replaces the user's choices with [values], keeping this phone's facts */
+    fun importAll(values: Map<String, Any?>) {
+        val e = prefs.edit()
+        prefs.all.keys.filter { it !in NOT_BACKED_UP }.forEach { e.remove(it) }
+        for ((k, v) in values) {
+            if (k in NOT_BACKED_UP) continue
+            @Suppress("UNCHECKED_CAST")
+            when (v) {
+                is Boolean -> e.putBoolean(k, v)
+                is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v)
+                is Float -> e.putFloat(k, v)
+                is String -> e.putString(k, v)
+                is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+            }
+        }
+        e.commit()
+    }
+
     /** Forgets every saved setting; the kernel defaults come back on the next boot */
     fun clearAll() {
         val last = lastChargeLimit
@@ -154,7 +220,22 @@ class Prefs(context: Context) {
         val full = chargeFullUah
         val heat = heatPauseC
         val fullBy = fullByMin
+        val alerts = updateAlerts
+        val kAlerted = alertedKernel
+        val aAlerted = alertedApp
+        val writeback = zramWriteback
+        val wbMb = writebackBudgetMb
+        val wbAt = lastWritebackAt
+        val wbLast = lastWritebackMb
         update { clear() }
+        // Update alerts and the writeback job are app features, not kernel files
+        updateAlerts = alerts
+        alertedKernel = kAlerted
+        alertedApp = aAlerted
+        zramWriteback = writeback
+        writebackBudgetMb = wbMb
+        lastWritebackAt = wbAt
+        lastWritebackMb = wbLast
         // Smart charging lives with the charging panels and runs outside boot
         // What the kernel booted with is a fact, not a setting
         bootDefaults = defaults
@@ -178,7 +259,7 @@ class Prefs(context: Context) {
         prefs.edit().apply(block).apply()
     }
 
-    private companion object {
+    companion object {
         const val KEY_DC = "dc_dimming"
         const val KEY_DC_THR = "dc_threshold"
         const val KEY_CHG = "charge_limit"
@@ -203,5 +284,19 @@ class Prefs(context: Context) {
         /** Paths never hold a newline, so it can split a path from its value */
         const val RESTORE_SEP = "\n"
         const val DEFAULT_CHARGE_LIMIT = 80
+        /** Facts about this phone and boot, not choices; see [exportAll] */
+        val NOT_BACKED_UP = setOf(
+            KEY_APPLIED_BOOT, KEY_UNSTABLE, KEY_TRIPPED, KEY_BOOT_DEFAULTS, KEY_RESTORE,
+            KEY_ALERTED_KERNEL, KEY_ALERTED_APP, KEY_WRITEBACK_AT, KEY_WRITEBACK_LAST_MB, KEY_FULL_UAH,
+        )
+        const val KEY_UPDATE_ALERTS = "update_alerts"
+        const val KEY_ALERTED_KERNEL = "alerted_kernel"
+        const val KEY_ALERTED_APP = "alerted_app"
+        const val KEY_WRITEBACK = "zram_writeback"
+        const val KEY_WRITEBACK_MB = "zram_writeback_mb"
+        const val KEY_WRITEBACK_AT = "zram_writeback_at"
+        const val KEY_WRITEBACK_LAST_MB = "zram_writeback_last_mb"
+        /** A day's worth that still keeps storage wear tiny: under 100 GB a year */
+        const val DEFAULT_WRITEBACK_MB = 256
     }
 }

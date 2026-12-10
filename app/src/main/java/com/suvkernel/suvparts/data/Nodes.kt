@@ -56,6 +56,14 @@ object Nodes {
     const val ZRAM_RECOMP = "$ZRAM/recomp_algorithm"
     const val ZRAM_MM_STAT = "$ZRAM/mm_stat"
     const val ZRAM_SIZE = "$ZRAM/disksize"
+    /** Writeback: a storage file behind zram that idle pages can be moved to */
+    const val ZRAM_BACKING = "$ZRAM/backing_dev"
+    /** Pages on storage now, pages read back, pages written, all in 4 KB pages */
+    const val ZRAM_BD_STAT = "$ZRAM/bd_stat"
+    const val ZRAM_IDLE = "$ZRAM/idle"
+    const val ZRAM_WRITEBACK = "$ZRAM/writeback"
+    const val ZRAM_WB_LIMIT = "$ZRAM/writeback_limit"
+    const val ZRAM_WB_LIMIT_ON = "$ZRAM/writeback_limit_enable"
 
     const val SWAPPINESS = "/proc/sys/vm/swappiness"
     const val VFS_CACHE_PRESSURE = "/proc/sys/vm/vfs_cache_pressure"

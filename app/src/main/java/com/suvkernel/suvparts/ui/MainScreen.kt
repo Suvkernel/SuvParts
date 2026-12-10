@@ -128,6 +128,10 @@ private fun Blocked(tag: String, title: String, body: String, onRetry: () -> Uni
 @Composable
 private fun Tabs(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val openUpdates by MainActivity.openUpdates.collectAsStateWithLifecycle()
+    LaunchedEffect(openUpdates) {
+        if (openUpdates) { tab = Tab.Update.ordinal; MainActivity.openUpdates.value = false }
+    }
     var tool by rememberSaveable { mutableStateOf(Tool.None) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -161,7 +165,7 @@ private fun Tabs(vm: MainViewModel) {
         Tool.Apps -> { AppsScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.Modules -> { ModulesScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.Drain -> { DrainScreen(vm, onClose = { tool = Tool.None }); return }
-        Tool.Settings -> { SettingsScreen(onClose = { tool = Tool.None }); return }
+        Tool.Settings -> { SettingsScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.None -> Unit
         else -> tool.detail?.let { DetailScreen(vm, it, onClose = { tool = Tool.None }); return }
     }

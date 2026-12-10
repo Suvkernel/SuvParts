@@ -3,25 +3,17 @@ package com.suvkernel.suvparts.ota
 import com.suvkernel.suvparts.data.SysFs
 import com.suvkernel.suvparts.root.RootShell
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
-import kotlin.coroutines.coroutineContext
 
 /** Finds, downloads and flashes Suvkernel releases from GitHub */
 object KernelOta {
-    private const val REPO_API = "https://api.github.com/repos/Suvkernel/redwood-6.18-kernel"
-    private const val LATEST_URL = "$REPO_API/releases/latest"
+    private val REPO_API = GitHub.repoApi("redwood-6.18-kernel")
+    private val LATEST_URL = "$REPO_API/releases/latest"
     /** How many past releases the changelog shows */
     private const val HISTORY_COUNT = 8
-    private const val CONNECT_TIMEOUT_MS = 15_000
-    private const val READ_TIMEOUT_MS = 30_000
-    private const val BUFFER_BYTES = 64 * 1024
     /** Where root unpacks the zip; app storage is not reachable by every flasher step */
     private const val WORK_DIR = "/data/local/tmp/suvparts-ota"
     /** AnyKernel3's update-binary: API version, output fd, zip */
@@ -44,14 +36,14 @@ object KernelOta {
     private fun buildOf(name: String) = Regex("-b(\\d+)-").find(name)?.groupValues?.get(1)?.toIntOrNull()
 
     suspend fun latest(): Release = withContext(Dispatchers.IO) {
-        parse(JSONObject(get(LATEST_URL).decodeToString())) ?: error("The latest release has no kernel zip")
+        parse(GitHub.json(LATEST_URL)) ?: error("The latest release has no kernel zip")
     }
 
     /** A past release for the changelog; [build] is null when its zip has no build number */
     data class Entry(val build: Int?, val title: String, val notes: String, val publishedAt: String, val pageUrl: String)
 
     suspend fun history(): List<Entry> = withContext(Dispatchers.IO) {
-        val arr = JSONArray(get("$REPO_API/releases?per_page=$HISTORY_COUNT").decodeToString())
+        val arr = JSONArray(GitHub.get("$REPO_API/releases?per_page=$HISTORY_COUNT").decodeToString())
         (0 until arr.length()).map { i ->
             val json = arr.getJSONObject(i)
             val assets = json.getJSONArray("assets")
@@ -98,43 +90,11 @@ object KernelOta {
     }
 
     /** Downloads the zip into [dir], checking its SHA-256 when the release has one */
-    suspend fun download(r: Release, dir: File, onProgress: (Float) -> Unit): File =
-        withContext(Dispatchers.IO) {
-            dir.mkdirs()
-            dir.listFiles()?.forEach { it.delete() }
-            val out = File(dir, r.zipName)
-            val digest = MessageDigest.getInstance("SHA-256")
-            val conn = open(r.zipUrl)
-            try {
-                val total = conn.contentLengthLong.takeIf { it > 0 } ?: r.zipBytes
-                conn.inputStream.use { input ->
-                    out.outputStream().use { output ->
-                        val buf = ByteArray(BUFFER_BYTES)
-                        var done = 0L
-                        while (true) {
-                            coroutineContext.ensureActive()
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            output.write(buf, 0, n)
-                            digest.update(buf, 0, n)
-                            done += n
-                            if (total > 0) onProgress(done.toFloat() / total)
-                        }
-                    }
-                }
-            } finally {
-                conn.disconnect()
-            }
-            r.sha256Url?.let { url ->
-                val want = get(url).decodeToString().trim().substringBefore(' ').lowercase()
-                val got = digest.digest().joinToString("") { "%02x".format(it) }
-                if (want != got) {
-                    out.delete()
-                    error("Download damaged: SHA-256 does not match")
-                }
-            }
-            out
-        }
+    suspend fun download(r: Release, dir: File, onProgress: (Float) -> Unit): File {
+        dir.mkdirs()
+        dir.listFiles()?.forEach { it.delete() }
+        return GitHub.download(GitHub.Asset(r.zipName, r.zipUrl, r.zipBytes), File(dir, r.zipName), r.sha256Url, onProgress)
+    }
 
     data class FlashResult(val ok: Boolean, val log: List<String>)
 
@@ -161,24 +121,4 @@ object KernelOta {
     }
 
     suspend fun reboot() = RootShell.run("svc power reboot || reboot")
-
-    private fun open(url: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "SuvParts")
-        }.also {
-            if (it.responseCode !in 200..299) {
-                val code = it.responseCode
-                it.disconnect()
-                error("GitHub answered HTTP $code")
-            }
-        }
-
-    private fun get(url: String): ByteArray {
-        val c = open(url)
-        return try { c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
-    }
 }

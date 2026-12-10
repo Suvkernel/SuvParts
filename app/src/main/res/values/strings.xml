@@ -591,4 +591,82 @@
     <string name="cpu_up_rate">Wait before speeding up</string>
     <string name="cpu_down_rate">Wait before slowing down</string>
     <string name="cpu_rate_hint">A longer wait before speeding up lets short spikes pass without the costly top speeds; a full core skips it. A shorter wait before slowing down drops the clock as soon as work ends.</string>
+
+    <!-- SuvParts update -->
+    <string name="app_ota_title">SuvParts update</string>
+    <string name="app_ota_hint">Checks SuvParts\' GitHub releases and installs a newer version over this one. Your settings stay.</string>
+    <string name="app_ota_installed">Installed</string>
+    <string name="app_ota_update">Update to %1$s</string>
+    <string name="app_ota_installing">Installing %1$s. The app closes and opens again by itself.</string>
+    <string name="app_ota_bad_signer">The download is not signed with the same key as this SuvParts, so it was not installed.</string>
+    <string name="app_ota_install_failed">Android did not install the update.</string>
+    <string name="ex_app_ota">Downloads the newest SuvParts from its GitHub releases, checks it is signed by the same key as the copy you have, and installs it with root, so there is no install screen.</string>
+    <string name="ex_app_ota_when">Whenever a new version is out. The app restarts during the install.</string>
+
+    <!-- Update alerts -->
+    <string name="alerts_title">Update alerts</string>
+    <string name="alerts_switch">Tell me about new releases</string>
+    <string name="alerts_hint">Once a day, when the battery is not low</string>
+    <string name="ex_alerts">Checks GitHub once a day for a newer Suvkernel build than the one running, and a newer SuvParts. Each new release is announced once.</string>
+    <string name="ex_alerts_when">Leave on to hear about fixes without opening the app.</string>
+    <string name="ex_alerts_default">On.</string>
+    <string name="alert_channel">Updates</string>
+    <string name="alert_kernel_title">Suvkernel build #%1$d is out</string>
+    <string name="alert_app_title">SuvParts %1$s is out</string>
+
+    <!-- Refresh rate -->
+    <string name="rr_title">Refresh rate</string>
+    <string name="rr_adaptive">Adaptive %1$d–%2$d Hz</string>
+    <string name="rr_always">Always %1$d Hz</string>
+    <string name="rr_saver">%1$d Hz</string>
+    <string name="rr_now">Allowed now</string>
+    <string name="rr_adaptive_hint">Drops to the lowest rate on a still screen and goes back up as soon as anything moves.</string>
+    <string name="rr_always_hint">Runs at the top rate even on a still screen, which costs battery while the screen is on.</string>
+    <string name="rr_saver_hint">Never goes above the lowest rate: scrolling looks less smooth, the screen uses the least power.</string>
+    <string name="ex_rr">How often the screen redraws each second. Each redraw costs power, so a still screen at a low rate saves battery.</string>
+    <string name="ex_rr_when">Adaptive suits nearly everyone: smooth when scrolling, cheap when reading.</string>
+    <string name="ex_rr_default">The ROM\'s choice; on this phone it was always 120 Hz.</string>
+
+    <!-- zram writeback -->
+    <string name="wb_title">ZRAM writeback</string>
+    <string name="wb_switch">Move idle memory to storage</string>
+    <string name="wb_switch_hint">Once a day, only while charging and not in use</string>
+    <string name="wb_budget">Most per day</string>
+    <string name="wb_on_disk">On storage now</string>
+    <string name="wb_moved">Written since boot</string>
+    <string name="wb_last">Last run</string>
+    <string name="wb_run_now">Run once now</string>
+    <string name="missing_wb">ZRAM has no backing file on this ROM, so there is nowhere to write to.</string>
+    <string name="ex_wb">ZRAM keeps apps you left in compressed RAM. Pages nobody touched for 4 hours are moved to a file on storage, freeing that RAM for apps you use. A page read back from storage loads a little slower.</string>
+    <string name="ex_wb_when">Turn on if apps you switch between often get closed. The daily limit keeps storage wear tiny.</string>
+    <string name="ex_wb_default">Off. The ROM sets up the backing file but never writes to it.</string>
+
+    <!-- Restore kernel defaults -->
+    <string name="defaults_title">Kernel defaults</string>
+    <string name="defaults_button">Restore kernel defaults</string>
+    <string name="defaults_confirm_title">Put the kernel\'s own values back?</string>
+    <string name="defaults_confirm_body">Every kernel file SuvParts set goes back to the value it had at boot, and nothing is set at the next boot. The look, per-app rules, smart charging and boot modules stay.</string>
+    <string name="defaults_done">%1$d kernel files are back to their boot values</string>
+    <string name="defaults_done_later">%1$d files are back now; %2$d more come back after a reboot</string>
+    <string name="ex_defaults">Undoes every tuning change at once: processor, graphics, memory, storage, network, touch, DC dimming and the charge limit go back to what the kernel started with.</string>
+    <string name="ex_defaults_when">When something feels off and you are not sure which change did it.</string>
+
+    <!-- Settings backup -->
+    <string name="settings_backup_title">Backup and restore</string>
+    <string name="settings_backup_hint">Saves every SuvParts setting to a file you pick, and loads one back.</string>
+    <string name="settings_backup_save">Save backup</string>
+    <string name="settings_backup_restore">Restore from file</string>
+    <string name="settings_backup_confirm_title">Restore this backup?</string>
+    <string name="settings_backup_made">Saved on</string>
+    <string name="settings_backup_app">SuvParts</string>
+    <string name="settings_backup_kernel">Kernel build</string>
+    <string name="settings_backup_files">Kernel files</string>
+    <string name="settings_backup_confirm_body">Your current settings are replaced and the backup\'s are applied right away.</string>
+    <string name="settings_backup_apply">Restore</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_save_failed">Could not save the backup</string>
+    <string name="backup_read_failed">Could not read that file. %1$s</string>
+    <string name="backup_restored_msg">Backup restored, %1$d kernel files set</string>
+    <string name="ex_settings_backup">The file holds tuning values, the look, per-app rules, charging, alerts and boot modules. Facts about this phone and boot are left out.</string>
+    <string name="ex_settings_backup_when">Before a ROM change or a factory reset, or to copy your setup to another phone with Suvkernel.</string>
 </resources>

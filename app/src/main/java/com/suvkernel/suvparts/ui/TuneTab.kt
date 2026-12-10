@@ -108,6 +108,7 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
 
         SectionLabel(3, stringResource(R.string.sec_memory))
         MemoryPanels(t, apply)
+        WritebackPanel(vm)
 
         SectionLabel(4, stringResource(R.string.sec_storage_net))
         Panel(stringResource(R.string.io_scheduler), explain(R.string.ex_io, R.string.ex_io_when, R.string.ex_io_default)) {
@@ -202,6 +203,36 @@ private fun GpuPanel(t: Tuning, apply: (Map<String, String>) -> Unit) {
         Chips(levels.filter { it <= t.gpuMinLevel }, t.gpuMaxLevel, ::label) { apply(KernelRepo.gpuMaxLevel(it)) }
         Text(stringResource(R.string.cpu_min), style = MaterialTheme.typography.bodyLarge)
         Chips(levels.filter { it >= t.gpuMaxLevel }, t.gpuMinLevel, ::label) { apply(KernelRepo.gpuMinLevel(it)) }
+    }
+}
+
+/** Per-run writeback budgets offered, MB */
+private val WRITEBACK_BUDGETS_MB = listOf(128, 256, 512)
+
+@Composable
+private fun WritebackPanel(vm: MainViewModel) {
+    LaunchedEffect(Unit) { vm.loadWriteback() }
+    val w by vm.writeback.collectAsStateWithLifecycle()
+    Panel(stringResource(R.string.wb_title), explain(R.string.ex_wb, R.string.ex_wb_when, R.string.ex_wb_default), accent = w.on) {
+        val stat = w.stat
+        if (stat != null && stat.backing == null) {
+            NotInBuild(stringResource(R.string.missing_wb))
+            return@Panel
+        }
+        SwitchRow(stringResource(R.string.wb_switch), stringResource(R.string.wb_switch_hint), w.on, onChange = vm::setWriteback)
+        Text(stringResource(R.string.wb_budget), style = MaterialTheme.typography.bodyLarge)
+        Chips(WRITEBACK_BUDGETS_MB, w.budgetMb, { "$it MB" }, vm::setWritebackBudget)
+        stat?.let {
+            Reading(stringResource(R.string.wb_on_disk), fmt("%d MB", it.onDiskMb))
+            Reading(stringResource(R.string.wb_moved), fmt("%d MB · %d MB read back", it.writesMb, it.readsMb))
+        }
+        if (w.lastAt > 0) {
+            Reading(stringResource(R.string.wb_last),
+                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                    .format(java.util.Date(w.lastAt)) + fmt(" · %d MB", w.lastMb))
+        }
+        if (w.running) SweepBar()
+        ActionButton(stringResource(R.string.wb_run_now), primary = false, enabled = !w.running, onClick = vm::runWritebackNow)
     }
 }
 

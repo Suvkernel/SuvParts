@@ -7,9 +7,9 @@ import android.content.Intent
 import android.util.Log
 import com.suvkernel.suvparts.data.ChargeLog
 import com.suvkernel.suvparts.data.Detect
-import com.suvkernel.suvparts.data.KernelRepo
-import com.suvkernel.suvparts.data.Modules
+import com.suvkernel.suvparts.data.SavedSettings
 import com.suvkernel.suvparts.data.Prefs
+import com.suvkernel.suvparts.jobs.BackgroundJobs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,11 +32,12 @@ class BootReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 ChargeLog.ensureRunning()
+                BackgroundJobs.sync(context)
                 if (prefs.batteryMonitor) BatteryMonitor.start(context)
                 val decision = BootSafety.decide(context, prefs)
                 if (decision == BootSafety.Decision.AlreadyApplied) return@launch
                 // What the kernel booted with, before anything of ours is written
-                KernelRepo.readBootDefaults().takeIf { it.isNotEmpty() }?.let { prefs.bootDefaults = it }
+                SavedSettings.bootValues(prefs).takeIf { it.isNotEmpty() }?.let { prefs.bootDefaults = it }
                 when (decision) {
                     BootSafety.Decision.AlreadyApplied -> return@launch
                     BootSafety.Decision.Skip -> {
@@ -45,17 +46,8 @@ class BootReceiver : BroadcastReceiver() {
                     }
                     BootSafety.Decision.Apply -> Unit
                 }
-                prefs.dcThreshold?.let { KernelRepo.setDcThreshold(it) }
-                prefs.dcDimming?.let { KernelRepo.setDcDimming(it) }
-                prefs.chargeLimit?.let { KernelRepo.setChargeLimit(it) }
-                // Twice: a min frequency above the current max only takes once the max is set
-                val nodes = prefs.savedNodes
-                repeat(APPLY_PASSES) { KernelRepo.writeAll(nodes) }
-                Log.i(TAG, "Applied saved settings (${nodes.size} kernel files)")
-                val modules = prefs.bootModules
-                if (modules.isNotEmpty()) {
-                    Log.i(TAG, "Loaded ${Modules.loadAtBoot(modules)} of ${modules.size} boot modules")
-                }
+                val took = SavedSettings.apply(prefs)
+                Log.i(TAG, "Applied saved settings ($took kernel files)")
             } finally {
                 pending.finish()
             }
@@ -64,6 +56,5 @@ class BootReceiver : BroadcastReceiver() {
 
     private companion object {
         const val TAG = "SuvParts"
-        const val APPLY_PASSES = 2
     }
 }

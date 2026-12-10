@@ -39,6 +39,11 @@ import com.suvkernel.suvparts.data.Snapshot
 import com.suvkernel.suvparts.data.SysFs
 import com.suvkernel.suvparts.data.Tuning
 import com.suvkernel.suvparts.ota.KernelOta
+import com.suvkernel.suvparts.ota.AppOta
+import com.suvkernel.suvparts.jobs.BackgroundJobs
+import com.suvkernel.suvparts.data.RefreshRate
+import com.suvkernel.suvparts.data.ZramWriteback
+import com.suvkernel.suvparts.data.SavedSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +75,19 @@ sealed interface OtaState {
     data class Flashed(val release: KernelOta.Release, val ok: Boolean, val log: List<String>) : OtaState
 }
 
+/** SuvParts' own update, from its GitHub releases */
+sealed interface AppOtaState {
+    data object Idle : AppOtaState
+    data object Checking : AppOtaState
+    data class Failed(val message: String) : AppOtaState
+    data class Found(val release: AppOta.Release, val installed: String) : AppOtaState {
+        val newer get() = AppOta.isNewer(release.version, installed)
+    }
+    data class Downloading(val release: AppOta.Release, val progress: Float) : AppOtaState
+    /** Android restarts the app when this succeeds */
+    data class Installing(val release: AppOta.Release) : AppOtaState
+}
+
 /** The kernel copy kept for a rollback, and what is happening with it */
 data class BackupState(
     val info: KernelBackup.Info? = null,
@@ -94,6 +112,7 @@ private const val DEFAULT_PASSES = 2
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val otaDir = File(app.cacheDir, "ota")
+    private val appOtaDir = File(app.cacheDir, "app-ota")
 
     private val _gate = MutableStateFlow<Gate>(Gate.Checking)
     val gate: StateFlow<Gate> = _gate.asStateFlow()
@@ -106,6 +125,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _ota = MutableStateFlow<OtaState>(OtaState.Idle)
     val ota: StateFlow<OtaState> = _ota.asStateFlow()
+
+    private val _appOta = MutableStateFlow<AppOtaState>(AppOtaState.Idle)
+    val appOta: StateFlow<AppOtaState> = _appOta.asStateFlow()
+    private var appOtaJob: Job? = null
+
+    private val _updateAlerts = MutableStateFlow(prefs.updateAlerts)
+    val updateAlerts: StateFlow<Boolean> = _updateAlerts.asStateFlow()
+
+    private val _refresh = MutableStateFlow<RefreshRate.State?>(null)
+    val refresh: StateFlow<RefreshRate.State?> = _refresh.asStateFlow()
+
+    data class WritebackUi(
+        val on: Boolean,
+        val budgetMb: Int,
+        val stat: ZramWriteback.Stat? = null,
+        val lastAt: Long = 0,
+        val lastMb: Int = 0,
+        val running: Boolean = false,
+    )
+    private val _writeback = MutableStateFlow(WritebackUi(prefs.zramWriteback, prefs.writebackBudgetMb))
+    val writeback: StateFlow<WritebackUi> = _writeback.asStateFlow()
 
     private val _nodes = MutableStateFlow<List<NodeValue>>(emptyList())
     val nodes: StateFlow<List<NodeValue>> = _nodes.asStateFlow()
@@ -210,10 +250,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Display and battery ----
 
     fun setDcDimming(on: Boolean) = launchThen(live = true) {
+        SavedSettings.rememberOwnFiles(prefs)
         if (KernelRepo.setDcDimming(on)) prefs.dcDimming = on
     }
 
     fun setDcThreshold(level: Int) = launchThen(live = true) {
+        SavedSettings.rememberOwnFiles(prefs)
         if (KernelRepo.setDcThreshold(level)) prefs.dcThreshold = level
     }
 
@@ -221,6 +263,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         setChargeLimit(if (on) prefs.lastChargeLimit else KernelRepo.CHARGE_LIMIT_OFF)
 
     fun setChargeLimit(percent: Int) = launchThen(live = true) {
+        SavedSettings.rememberOwnFiles(prefs)
         if (KernelRepo.setChargeLimit(percent)) {
             prefs.chargeLimit = percent
             if (percent < KernelRepo.CHARGE_LIMIT_OFF) prefs.lastChargeLimit = percent
@@ -429,6 +472,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun writeFeel(values: Map<String, String>) {
         viewModelScope.launch {
+            SavedSettings.rememberBefore(prefs, values.keys)
             val ok = KernelRepo.writeAll(values)
             prefs.saveNodes(ok)
             savedChanged()
@@ -550,10 +594,77 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * a change that took nowhere counts as refused.
      */
     fun apply(values: Map<String, String>, done: String? = null) = launchThen(tuning = true) {
+        SavedSettings.rememberBefore(prefs, values.keys)
         val ok = KernelRepo.writeAll(values)
         prefs.saveNodes(ok)
         savedChanged()
         _message.value = if (ok.isEmpty()) "The kernel refused that value" else done
+    }
+
+    /** Puts the kernel's own values back now, then forgets the saved settings */
+    fun restoreKernelDefaults() = launchThen(live = true, tuning = true) {
+        val r = SavedSettings.restoreDefaults(prefs)
+        savedChanged()
+        _haptics.value = Haptics.Kind.entries.associateWith { Haptics.level(getApplication(), it) }
+        _feel.value = Hardware.feel()
+        _message.value = getApplication<Application>().let { a ->
+            if (r.later == 0) a.getString(R.string.defaults_done, r.restored)
+            else a.getString(R.string.defaults_done_later, r.restored, r.later)
+        }
+    }
+
+    // ---- Settings backup ----
+
+    /** A backup file read and waiting for the user to confirm it */
+    private val _pendingBackup = MutableStateFlow<Pair<Uri, SavedSettings.Backup>?>(null)
+    val pendingBackup: StateFlow<Pair<Uri, SavedSettings.Backup>?> = _pendingBackup.asStateFlow()
+
+    fun exportSettings(uri: Uri) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val json = SavedSettings.toJson(prefs, AppOta.installedVersion(app), _snap.value.buildNumber?.let { "#$it" }.orEmpty())
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } ?: error("no stream")
+                }
+            }.isSuccess
+            _message.value = app.getString(if (ok) R.string.backup_saved else R.string.backup_save_failed)
+        }
+    }
+
+    /** Reads [uri] and asks for confirmation; nothing changes yet */
+    fun readBackup(uri: Uri) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val text = app.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: error("no stream")
+                    SavedSettings.fromJson(text)
+                }
+            }.onSuccess { _pendingBackup.value = uri to it }
+                .onFailure { _message.value = app.getString(R.string.backup_read_failed, it.message ?: "") }
+        }
+    }
+
+    fun cancelImport() { _pendingBackup.value = null }
+
+    /** Replaces the settings with the backup's and applies them right away */
+    fun importSettings() {
+        val (_, b) = _pendingBackup.value ?: return
+        _pendingBackup.value = null
+        launchThen(live = true, tuning = true) {
+            val app = getApplication<Application>()
+            prefs.importAll(b.values)
+            val took = SavedSettings.apply(prefs)
+            Look.load(prefs)
+            BackgroundJobs.sync(app)
+            savedChanged()
+            _rules.value = PerApp.rules(prefs)
+            _updateAlerts.value = prefs.updateAlerts
+            _writeback.value = WritebackUi(prefs.zramWriteback, prefs.writebackBudgetMb)
+            _feel.value = Hardware.feel()
+            _message.value = app.getString(R.string.backup_restored_msg, took)
+        }
     }
 
     fun clearSaved() {
@@ -706,6 +817,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
+            if (keep) SavedSettings.rememberBefore(prefs, listOf(path))
             val ok = SysFs.write(path, value)
             if (ok && keep) prefs.saveNodes(mapOf(path to value))
             savedChanged()
@@ -769,6 +881,99 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _ota.value = OtaState.Flashed(r, res.ok, res.log)
             loadBackup()
         }
+    }
+
+    fun setUpdateAlerts(on: Boolean) {
+        prefs.updateAlerts = on
+        _updateAlerts.value = on
+        BackgroundJobs.sync(getApplication())
+    }
+
+    fun loadRefresh() {
+        _refresh.value = RefreshRate.read(getApplication())
+    }
+
+    fun setRefresh(mode: RefreshRate.Mode) {
+        val s = _refresh.value ?: return
+        viewModelScope.launch {
+            RefreshRate.set(s, mode)
+            loadRefresh()
+        }
+    }
+
+    fun loadWriteback() {
+        viewModelScope.launch {
+            _writeback.update {
+                it.copy(stat = ZramWriteback.stat(), lastAt = prefs.lastWritebackAt, lastMb = prefs.lastWritebackMb)
+            }
+        }
+    }
+
+    fun setWriteback(on: Boolean) {
+        prefs.zramWriteback = on
+        _writeback.update { it.copy(on = on) }
+        BackgroundJobs.sync(getApplication())
+    }
+
+    fun setWritebackBudget(mb: Int) {
+        prefs.writebackBudgetMb = mb
+        _writeback.update { it.copy(budgetMb = mb) }
+    }
+
+    /** One writeback right away, for trying it out; the daily one waits for charging and idle */
+    fun runWritebackNow() {
+        if (_writeback.value.running) return
+        viewModelScope.launch {
+            _writeback.update { it.copy(running = true) }
+            ZramWriteback.run(prefs.writebackBudgetMb)?.let { mb ->
+                prefs.lastWritebackAt = System.currentTimeMillis()
+                prefs.lastWritebackMb = mb
+            }
+            _writeback.update { it.copy(running = false) }
+            loadWriteback()
+        }
+    }
+
+    fun checkAppOta() {
+        appOtaJob?.cancel()
+        appOtaJob = viewModelScope.launch {
+            _appOta.value = AppOtaState.Checking
+            _appOta.value = runCatching { AppOta.latest() }.fold(
+                onSuccess = { AppOtaState.Found(it, AppOta.installedVersion(getApplication())) },
+                onFailure = { AppOtaState.Failed(it.message ?: "Could not reach GitHub") },
+            )
+        }
+    }
+
+    /** Downloads, checks and installs in one go; on success Android restarts the app */
+    fun updateApp(r: AppOta.Release) {
+        appOtaJob?.cancel()
+        appOtaJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            _appOta.value = AppOtaState.Downloading(r, 0f)
+            val apk = runCatching {
+                AppOta.download(r, appOtaDir) { p -> _appOta.value = AppOtaState.Downloading(r, p) }
+            }.getOrElse {
+                _appOta.value = AppOtaState.Failed(it.message ?: "Download failed")
+                return@launch
+            }
+            if (!AppOta.sameSigner(app, apk)) {
+                apk.delete()
+                _appOta.value = AppOtaState.Failed(app.getString(R.string.app_ota_bad_signer))
+                return@launch
+            }
+            _appOta.value = AppOtaState.Installing(r)
+            val res = AppOta.install(app, apk)
+            apk.delete()
+            // Still running means the install failed
+            _appOta.value = AppOtaState.Failed(res.out.lastOrNull { it.isNotBlank() } ?: app.getString(R.string.app_ota_install_failed))
+        }
+    }
+
+    fun cancelAppOta() {
+        appOtaJob?.cancel()
+        appOtaDir.listFiles()?.forEach { it.delete() }
+        _appOta.value = AppOtaState.Idle
     }
 
     fun loadHistory() {

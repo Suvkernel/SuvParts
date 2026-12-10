@@ -34,6 +34,8 @@ fun updateTab(vm: MainViewModel): LazyListScope.() -> Unit = {
         ScreenHeader(stringResource(R.string.tab_update), "installed · build #${s.buildNumber ?: "?"}")
     }
     item { UpdatePanel(vm) }
+    item { AppUpdatePanel(vm) }
+    item { AlertsPanel(vm) }
     item { BackupPanel(vm) }
     item { SectionLabel(1, stringResource(R.string.sec_changelog)) }
     item { ChangelogPanel(vm) }
@@ -132,6 +134,57 @@ private fun UpdatePanel(vm: MainViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppUpdatePanel(vm: MainViewModel) {
+    val state by vm.appOta.collectAsStateWithLifecycle()
+    Panel(stringResource(R.string.app_ota_title), explain(R.string.ex_app_ota, R.string.ex_app_ota_when),
+        accent = (state as? AppOtaState.Found)?.newer == true) {
+        when (val o = state) {
+            AppOtaState.Idle -> {
+                Hint(stringResource(R.string.app_ota_hint))
+                ActionButton(stringResource(R.string.ota_check), onClick = vm::checkAppOta)
+            }
+            AppOtaState.Checking -> {
+                Hint(stringResource(R.string.ota_checking))
+                Progress()
+            }
+            is AppOtaState.Failed -> {
+                Hint(o.message, Ink.Coral)
+                ActionButton(stringResource(R.string.retry), onClick = vm::checkAppOta)
+            }
+            is AppOtaState.Found -> {
+                Tag(stringResource(if (o.newer) R.string.ota_tag_new else R.string.ota_tag_current), if (o.newer) Ink.Lime else Ink.Sky)
+                Text(o.release.title, fontSize = 18.sp)
+                Reading(stringResource(R.string.app_ota_installed), o.installed)
+                Reading(stringResource(R.string.ota_size), fmt("%.1f MB", o.release.apk.bytes / BYTES_PER_MB))
+                if (o.newer) {
+                    ActionButton(stringResource(R.string.app_ota_update, o.release.version)) { vm.updateApp(o.release) }
+                } else {
+                    Hint(stringResource(R.string.ota_up_to_date))
+                    ActionButton(stringResource(R.string.ota_check), primary = false, onClick = vm::checkAppOta)
+                }
+            }
+            is AppOtaState.Downloading -> {
+                Reading(stringResource(R.string.ota_downloading_label), fmt("%d%%", (o.progress * 100).toInt()), Ink.Lime)
+                Progress(o.progress)
+                ActionButton(stringResource(R.string.cancel), primary = false, onClick = vm::cancelAppOta)
+            }
+            is AppOtaState.Installing -> {
+                Hint(stringResource(R.string.app_ota_installing, o.release.version), Ink.Amber)
+                Progress()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlertsPanel(vm: MainViewModel) {
+    val on by vm.updateAlerts.collectAsStateWithLifecycle()
+    Panel(stringResource(R.string.alerts_title), explain(R.string.ex_alerts, R.string.ex_alerts_when, R.string.ex_alerts_default)) {
+        SwitchRow(stringResource(R.string.alerts_switch), stringResource(R.string.alerts_hint), on, onChange = vm::setUpdateAlerts)
     }
 }
 
