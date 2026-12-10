@@ -225,7 +225,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is Detect.Result.NotSuvkernel -> Gate.NotSuvkernel(r.release)
                 Detect.Result.Ok -> Gate.Ready
             }
-            if (_gate.value == Gate.Ready) ChargeLog.ensureRunning()
+            if (_gate.value == Gate.Ready) {
+                ChargeLog.ensureRunning()
+                if (prefs.romChargingOff) SmartCharge.setRomCharging(true)
+                SmartCharge.apply(smartConfig())
+            }
             if (prefs.batteryMonitor) BatteryMonitor.start(getApplication())
         }
     }
@@ -274,19 +278,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Smart charging ----
 
-    data class SmartUi(val heatC: Int?, val fullByMin: Int?, val state: SmartCharge.State = SmartCharge.State.Idle)
+    data class SmartUi(val heatC: Int?, val fullByMin: Int?, val romOff: Boolean, val forceFast: Boolean,
+                       val state: SmartCharge.State = SmartCharge.State.Idle)
 
-    private val _smart = MutableStateFlow(SmartUi(prefs.heatPauseC, prefs.fullByMin))
+    private val _smart = MutableStateFlow(SmartUi(prefs.heatPauseC, prefs.fullByMin, prefs.romChargingOff, prefs.forceFast))
     val smart: StateFlow<SmartUi> = _smart.asStateFlow()
 
     private fun smartConfig() = SmartCharge.Config(
         heatC = prefs.heatPauseC, fullByMin = prefs.fullByMin,
         holdPercent = prefs.lastChargeLimit, dayPercent = prefs.chargeLimit ?: KernelRepo.CHARGE_LIMIT_OFF,
+        romOff = prefs.romChargingOff, forceFast = prefs.forceFast,
     )
 
     private suspend fun pushSmart() {
         SmartCharge.apply(smartConfig())
-        _smart.value = SmartUi(prefs.heatPauseC, prefs.fullByMin, SmartCharge.state())
+        _smart.value = SmartUi(prefs.heatPauseC, prefs.fullByMin, prefs.romChargingOff, prefs.forceFast, SmartCharge.state())
+    }
+
+    fun setForceFast(on: Boolean) = launchThen(live = true) {
+        prefs.forceFast = on
+        pushSmart()
+    }
+
+    fun setRomChargingOff(off: Boolean) = launchThen(live = true) {
+        if (SmartCharge.setRomCharging(off)) prefs.romChargingOff = off
+        pushSmart()
     }
 
     fun setHeatPause(tempC: Int?) = launchThen(live = true) {

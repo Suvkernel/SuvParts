@@ -190,6 +190,13 @@ private fun SmartChargePanel(vm: MainViewModel) {
             NotInBuild(stringResource(R.string.missing_charge_limit))
             return@Panel
         }
+        SwitchRow(stringResource(R.string.smart_rom_off),
+            stringResource(if (smart.romOff) R.string.smart_rom_off_on else R.string.smart_rom_off_off),
+            checked = smart.romOff, onChange = vm::setRomChargingOff)
+        if (smart.romOff) {
+            SwitchRow(stringResource(R.string.smart_fast), stringResource(R.string.smart_fast_hint),
+                checked = smart.forceFast, onChange = vm::setForceFast)
+        }
         when (val st = smart.state) {
             is SmartCharge.State.Hot -> Hint(stringResource(R.string.smart_state_hot, st.tempC), Ink.Amber)
             SmartCharge.State.Holding -> Hint(stringResource(R.string.smart_state_hold, s.chargeEnd,

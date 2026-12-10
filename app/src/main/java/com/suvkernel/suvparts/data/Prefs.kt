@@ -38,6 +38,16 @@ class Prefs(context: Context) {
         get() = if (prefs.contains(KEY_FULL_BY)) prefs.getInt(KEY_FULL_BY, 0) else null
         set(value) { prefs.edit().apply { if (value == null) remove(KEY_FULL_BY) else putInt(KEY_FULL_BY, value) }.commit() }
 
+    /** The kernel's charge control runs charging; the ROM's smart charging and charging control stay off */
+    var romChargingOff: Boolean
+        get() = prefs.getBoolean(KEY_ROM_CHG_OFF, true)
+        set(value) = update { putBoolean(KEY_ROM_CHG_OFF, value) }
+
+    /** Fast charging that ignores the charger's thermal limits; SuvParts keeps it set while plugged in */
+    var forceFast: Boolean
+        get() = prefs.getBoolean(KEY_FORCE_FAST, false)
+        set(value) = update { putBoolean(KEY_FORCE_FAST, value) }
+
     /** Processor and graphics values the kernel booted with, recorded at boot before anything is applied */
     var bootDefaults: Map<String, String>
         get() = prefs.getStringSet(KEY_BOOT_DEFAULTS, emptySet()).orEmpty()
@@ -273,6 +283,8 @@ class Prefs(context: Context) {
         const val KEY_RESTORE = "app_restore"
         const val KEY_BOOT_MODULES = "boot_modules"
         const val KEY_HEAT = "heat_pause_c"
+        const val KEY_ROM_CHG_OFF = "rom_charging_off"
+        const val KEY_FORCE_FAST = "force_fast_charge"
         const val KEY_BOOT_DEFAULTS = "boot_defaults"
         const val KEY_MONITOR = "battery_monitor"
         const val KEY_THEME = "theme_mode"

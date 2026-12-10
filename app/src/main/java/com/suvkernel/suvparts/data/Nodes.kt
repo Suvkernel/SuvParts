@@ -89,6 +89,10 @@ object Nodes {
     const val THP = "/sys/kernel/mm/transparent_hugepage/enabled"
     /** Xiaomi charger: 1 cuts power from the charger, the phone runs on battery */
     const val INPUT_SUSPEND = "/sys/class/qcom-battery/input_suspend"
+    /** Xiaomi charger firmware's own smart charging; the ROM sets it from persist.sys.smart_charging */
+    const val SMART_BATT = "/sys/class/qcom-battery/smart_batt"
+    /** Xiaomi charger: 1 ignores the thermal current limits; the ROM sets it from persist.sys.force_fast_charge */
+    const val THERMAL_REMOVE = "/sys/class/qcom-battery/thermal_remove"
     const val WAKEUP_CLASS = "/sys/class/wakeup"
 
     const val SCHED_ENERGY_AWARE = "/proc/sys/kernel/sched_energy_aware"

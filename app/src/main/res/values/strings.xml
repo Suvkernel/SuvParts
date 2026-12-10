@@ -470,12 +470,17 @@
     <string name="smart_full_hint">Filling starts at %1$s. From 8 pm until then the battery waits at the charge limit; after it, your usual limit is back.</string>
     <string name="smart_off">Off</string>
     <string name="smart_set">Set</string>
+    <string name="smart_rom_off">Suvkernel handles charging</string>
+    <string name="smart_rom_off_on">The ROM\'s smart charging, force fast charging and charging control are off, so they cannot undo the charge limit or these rules.</string>
+    <string name="smart_rom_off_off">The ROM\'s own charging settings are in charge and may change how the charger behaves near the limit.</string>
+    <string name="smart_fast">Force fast charging</string>
+    <string name="smart_fast_hint">Keeps full charging speed while the phone is warm or in use. The battery gets hotter, so keep Pause when hot on.</string>
     <string name="smart_state_hot">Paused: battery at %1$d °C. Charging starts again once it cools.</string>
     <string name="smart_state_hold">Holding at %1$d%% until %2$s.</string>
     <string name="smart_state_fill">Filling to 100%% for %1$s.</string>
     <string name="ex_smart">Rules SuvParts follows while the phone charges, even with the app closed. Heat and long hours at 100%% are what wear a battery out most.</string>
     <string name="ex_smart_when">Pause when hot: gaming or fast charging in a warm room. Full by morning: you charge overnight and want a full battery when you get up.</string>
-    <string name="ex_smart_default">Both off.</string>
+    <string name="ex_smart_default">Suvkernel handles charging on; both rules off.</string>
 
     <!-- Battery use by app -->
     <string name="drain_title">Battery use by app</string>

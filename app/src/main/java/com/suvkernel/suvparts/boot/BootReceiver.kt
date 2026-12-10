@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.suvkernel.suvparts.data.ChargeLog
+import com.suvkernel.suvparts.data.SmartCharge
 import com.suvkernel.suvparts.data.Detect
 import com.suvkernel.suvparts.data.SavedSettings
 import com.suvkernel.suvparts.data.Prefs
@@ -32,6 +33,7 @@ class BootReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 ChargeLog.ensureRunning()
+                if (prefs.romChargingOff) SmartCharge.setRomCharging(true)
                 BackgroundJobs.sync(context)
                 if (prefs.batteryMonitor) BatteryMonitor.start(context)
                 val decision = BootSafety.decide(context, prefs)
