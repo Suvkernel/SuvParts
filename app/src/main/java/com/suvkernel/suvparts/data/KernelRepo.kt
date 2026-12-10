@@ -89,6 +89,7 @@ object KernelRepo {
         Nodes.SWAPPINESS, Nodes.VFS_CACHE_PRESSURE, Nodes.DIRTY_RATIO, Nodes.MGLRU,
         Nodes.ioScheduler(Nodes.BLOCK_DEVICES.first()), Nodes.readAhead(Nodes.BLOCK_DEVICES.first()),
         Nodes.TCP_CONGESTION, Nodes.TCP_AVAILABLE, Nodes.SCHED_ENERGY_AWARE,
+        Nodes.DEFAULT_QDISC, Nodes.SCHEDSTATS,
         Nodes.ZRAM_ALGO, Nodes.ZRAM_SIZE, Nodes.PAGE_CLUSTER, Nodes.THP,
     )
 
@@ -126,6 +127,8 @@ object KernelRepo {
             tcp = s(Nodes.TCP_CONGESTION),
             tcpChoices = SysFs.choices(v[Nodes.TCP_AVAILABLE]),
             energyAware = s(Nodes.SCHED_ENERGY_AWARE) == "1",
+            qdisc = s(Nodes.DEFAULT_QDISC),
+            schedstats = v[Nodes.SCHEDSTATS]?.let { it.trim() == "1" },
             pageCluster = i(Nodes.PAGE_CLUSTER),
             thp = SysFs.selected(v[Nodes.THP]),
             thpChoices = SysFs.choices(v[Nodes.THP]),
@@ -167,6 +170,8 @@ object KernelRepo {
     fun ioScheduler(s: String) = Nodes.BLOCK_DEVICES.associate { Nodes.ioScheduler(it) to s }
     fun readAhead(kb: Int) = Nodes.BLOCK_DEVICES.associate { Nodes.readAhead(it) to kb.toString() }
     fun tcp(algo: String) = mapOf(Nodes.TCP_CONGESTION to algo)
+    fun qdisc(q: String) = mapOf(Nodes.DEFAULT_QDISC to q)
+    fun schedstats(on: Boolean) = mapOf(Nodes.SCHEDSTATS to if (on) "1" else "0")
     fun energyAware(on: Boolean) = mapOf(Nodes.SCHED_ENERGY_AWARE to if (on) "1" else "0")
     fun pageCluster(v: Int) = mapOf(Nodes.PAGE_CLUSTER to v.toString())
     fun thp(mode: String) = mapOf(Nodes.THP to mode)

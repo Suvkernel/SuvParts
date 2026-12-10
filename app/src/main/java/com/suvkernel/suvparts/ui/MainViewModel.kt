@@ -1,5 +1,6 @@
 package com.suvkernel.suvparts.ui
 
+import com.suvkernel.suvparts.data.Haptics
 import com.suvkernel.suvparts.monitor.MonitorText
 import com.suvkernel.suvparts.monitor.DrainStats
 import com.suvkernel.suvparts.monitor.Gauge
@@ -446,9 +447,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         writeFeel(Hardware.touchValues(f.paths, f.fastTouch, on).filterKeys { it == f.paths.touchGame })
     }
 
-    fun setHapticGain(gain: Int) {
-        val f = _feel.value ?: return
-        writeFeel(Hardware.gainValue(f.paths, gain))
+    private val _haptics = MutableStateFlow(Haptics.Kind.entries.associateWith { Haptics.level(getApplication(), it) })
+    val haptics: StateFlow<Map<Haptics.Kind, Haptics.Level>> = _haptics.asStateFlow()
+
+    fun setHaptic(kind: Haptics.Kind, level: Haptics.Level) {
+        viewModelScope.launch {
+            if (Haptics.set(kind, level)) _haptics.update { it + (kind to level) }
+            else _message.value = "Android did not take that vibration level"
+        }
     }
 
     // ---- Per-app ----

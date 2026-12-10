@@ -50,7 +50,10 @@ fun homeTab(vm: MainViewModel, open: (Tool) -> Unit): LazyListScope.() -> Unit =
         val s = snapOf(vm)
         ScreenHeader(stringResource(R.string.home_title),
             "${s.kernelRelease.substringBefore('-')} · #${s.buildNumber ?: "?"} · up ${duration(s.uptimeSec)}") {
-            PowerButton(vm::power)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsButton { open(Tool.Settings) }
+                PowerButton(vm::power)
+            }
         }
     }
     item { SafetyBanner(vm) }

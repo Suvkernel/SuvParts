@@ -32,6 +32,8 @@ import com.suvkernel.suvparts.data.KernelRepo
 import com.suvkernel.suvparts.data.KernelRepo.Profile
 import com.suvkernel.suvparts.data.Tuning
 
+/** Queue disciplines built into Suvkernel; fq is what bbr is designed around */
+private val QDISC_CHOICES = listOf("pfifo_fast", "fq_codel", "fq")
 private val READ_AHEAD_CHOICES_KB = listOf(128, 256, 512, 1024, 2048)
 private const val SWAPPINESS_MAX = 200
 private const val SWAPPINESS_STEP = 10
@@ -79,6 +81,11 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
             SwitchRow(stringResource(R.string.sched_eas_switch), null, t.energyAware) {
                 apply(KernelRepo.energyAware(it))
             }
+            t.schedstats?.let { on ->
+                SwitchRow(stringResource(R.string.sched_stats), stringResource(R.string.sched_stats_hint), on) {
+                    apply(KernelRepo.schedstats(it))
+                }
+            }
         }
 
         SectionLabel(2, stringResource(R.string.sec_graphics))
@@ -98,6 +105,11 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
         }
         Panel(stringResource(R.string.net_tcp), explain(R.string.ex_tcp, R.string.ex_tcp_when, R.string.ex_tcp_default)) {
             Chips(t.tcpChoices, t.tcp, { it }) { apply(KernelRepo.tcp(it)) }
+        }
+        if (t.qdisc.isNotEmpty()) {
+            Panel(stringResource(R.string.net_qdisc), explain(R.string.ex_qdisc, R.string.ex_qdisc_when, R.string.ex_qdisc_default)) {
+                Chips((QDISC_CHOICES + t.qdisc).distinct(), t.qdisc, { it }) { apply(KernelRepo.qdisc(it)) }
+            }
         }
 
         SectionLabel(5, stringResource(R.string.sec_tools))

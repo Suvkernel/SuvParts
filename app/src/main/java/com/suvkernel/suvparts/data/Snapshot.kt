@@ -81,6 +81,9 @@ data class Tuning(
     val tcp: String = "",
     val tcpChoices: List<String> = emptyList(),
     val energyAware: Boolean = false,
+    val qdisc: String = "",
+    /** Null when the kernel was built without schedstats */
+    val schedstats: Boolean? = null,
     val pageCluster: Int = 0,
     val thp: String = "",
     val thpChoices: List<String> = emptyList(),

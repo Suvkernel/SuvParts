@@ -67,6 +67,16 @@ class Prefs(context: Context) {
         get() = prefs.getString(KEY_LAST_PROFILE, null)
         set(value) = update { if (value == null) remove(KEY_LAST_PROFILE) else putString(KEY_LAST_PROFILE, value) }
 
+    /** App look: "System", "Dark" or "Light" */
+    var themeMode: String
+        get() = prefs.getString(KEY_THEME, "Dark") ?: "Dark"
+        set(value) = update { putString(KEY_THEME, value) }
+
+    /** Wallpaper colours (Material You) instead of the SuvParts lime */
+    var materialYou: Boolean
+        get() = prefs.getBoolean(KEY_MATERIAL_YOU, false)
+        set(value) = update { putBoolean(KEY_MATERIAL_YOU, value) }
+
     /** Kernel files set from the Tuning tab or the node editor, path to value */
     val savedNodes: Map<String, String>
         get() = prefs.all.filterKeys { it.startsWith(NODE_PREFIX) }
@@ -138,6 +148,8 @@ class Prefs(context: Context) {
         val modules = bootModules
         val defaults = bootDefaults
         val monitor = batteryMonitor
+        val theme = themeMode
+        val you = materialYou
         val hidden = monitorHidden
         val full = chargeFullUah
         val heat = heatPauseC
@@ -147,6 +159,9 @@ class Prefs(context: Context) {
         // What the kernel booted with is a fact, not a setting
         bootDefaults = defaults
         batteryMonitor = monitor
+        // The look is not a kernel setting
+        themeMode = theme
+        materialYou = you
         monitorHidden = hidden
         chargeFullUah = full
         heatPauseC = heat
@@ -179,6 +194,8 @@ class Prefs(context: Context) {
         const val KEY_HEAT = "heat_pause_c"
         const val KEY_BOOT_DEFAULTS = "boot_defaults"
         const val KEY_MONITOR = "battery_monitor"
+        const val KEY_THEME = "theme_mode"
+        const val KEY_MATERIAL_YOU = "material_you"
         const val KEY_LAST_PROFILE = "last_profile"
         const val KEY_MONITOR_HIDDEN = "monitor_hidden"
         const val KEY_FULL_UAH = "charge_full_uah"

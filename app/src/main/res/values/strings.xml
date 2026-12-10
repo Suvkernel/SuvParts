@@ -412,9 +412,9 @@
     <string name="haptic_title">Vibration</string>
     <string name="haptic_strength">Strength</string>
     <string name="haptic_test">Test</string>
-    <string name="ex_haptic">How strongly the vibration motor shakes, for taps, the keyboard, notifications and calls. It is set in the motor\'s driver, so it works in every app.</string>
-    <string name="ex_haptic_when">Lower it if the keyboard buzz feels harsh, raise it if you miss notifications in your pocket. Let go of the slider and press Test to feel it.</string>
-    <string name="ex_haptic_default">50%.</string>
+    <string name="ex_haptic">How strongly the phone vibrates, set apart for taps and the keyboard, and for calls and notifications. These are the levels Android scales every buzz by, so they hold in every app.</string>
+    <string name="ex_haptic_when">Lower touch if the keyboard buzz feels harsh; raise alerts if you miss notifications in your pocket.</string>
+    <string name="ex_haptic_default">Medium.</string>
 
     <!-- Per-app profiles -->
     <string name="apps_title">Per-app profiles</string>
@@ -566,4 +566,26 @@
     <string name="why_source">Current, voltage, power and temperature are read straight from the kernel\'s battery files with root, not through Android\'s battery service.</string>
     <string name="profile_active">Active now: %1$s</string>
     <string name="profile_custom">None active: the processor and graphics are on your own values.</string>
+    <string name="sched_stats">Scheduler statistics</string>
+    <string name="sched_stats_hint">Off saves a little work on every task switch; only tracing tools read them</string>
+    <string name="net_qdisc">Network queue</string>
+    <string name="ex_qdisc">How packets wait to be sent. fq paces each connection, which is what bbr is built for; fq_codel keeps queues short; pfifo_fast is a plain line.</string>
+    <string name="ex_qdisc_when">Takes effect on links that come up after the change: turn mobile data or Wi-Fi off and on.</string>
+    <string name="ex_qdisc_default">pfifo_fast.</string>
+    <string name="haptic_touch">Touch and keyboard</string>
+    <string name="haptic_alerts">Calls and notifications</string>
+    <string name="haptic_off">Off</string>
+    <string name="haptic_light">Light</string>
+    <string name="haptic_medium">Medium</string>
+    <string name="haptic_strong">Strong</string>
+    <string name="haptic_how">Android sets the motor\'s strength again for every buzz, so the level has to be chosen here, where Android reads it. Each tap plays a sample.</string>
+    <string name="settings_title">Settings</string>
+    <string name="look_title">Look</string>
+    <string name="look_theme">Theme</string>
+    <string name="look_system">Follow phone</string>
+    <string name="look_dark">Dark</string>
+    <string name="look_light">Light</string>
+    <string name="look_you">Material You colours</string>
+    <string name="look_you_on">Colours from your wallpaper</string>
+    <string name="look_you_off">The SuvParts lime</string>
 </resources>

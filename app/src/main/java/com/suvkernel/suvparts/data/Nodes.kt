@@ -66,6 +66,10 @@ object Nodes {
 
     const val TCP_CONGESTION = "/proc/sys/net/ipv4/tcp_congestion_control"
     const val TCP_AVAILABLE = "/proc/sys/net/ipv4/tcp_available_congestion_control"
+    /** Queue discipline new network links get; bbr paces best on fq */
+    const val DEFAULT_QDISC = "/proc/sys/net/core/default_qdisc"
+    /** Scheduler statistics: costs a little on every task switch, only tracing tools read it */
+    const val SCHEDSTATS = "/proc/sys/kernel/sched_schedstats"
 
     const val PAGE_CLUSTER = "/proc/sys/vm/page-cluster"
     const val THP = "/sys/kernel/mm/transparent_hugepage/enabled"

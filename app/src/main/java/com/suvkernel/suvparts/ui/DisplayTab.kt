@@ -1,5 +1,10 @@
 package com.suvkernel.suvparts.ui
 
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
+import com.suvkernel.suvparts.data.Haptics
+import android.os.VibrationAttributes
 import androidx.compose.foundation.lazy.LazyListScope
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -61,10 +66,15 @@ private fun HowDcWorks() {
     }
 }
 
-/** Strength steps; 16 of 255 is a step the hand can just tell apart */
-private const val HAPTIC_STEP = 16
-/** Length of the test buzz */
-private const val TEST_BUZZ_MS = 60L
+/** Length of the sample buzz for calls and notifications */
+private const val TEST_BUZZ_MS = 120L
+
+private fun hapticLabel(c: android.content.Context, l: Haptics.Level) = c.getString(when (l) {
+    Haptics.Level.Off -> R.string.haptic_off
+    Haptics.Level.Light -> R.string.haptic_light
+    Haptics.Level.Medium -> R.string.haptic_medium
+    Haptics.Level.Strong -> R.string.haptic_strong
+})
 
 @Composable
 private fun FeelPanels(vm: MainViewModel) {
@@ -86,19 +96,23 @@ private fun FeelPanels(vm: MainViewModel) {
             }
         }
         Panel(stringResource(R.string.haptic_title), explain(R.string.ex_haptic, R.string.ex_haptic_when, R.string.ex_haptic_default)) {
-            if (f.paths.hapticGain == null) {
-                NotInBuild(stringResource(R.string.missing_haptic))
-            } else {
-                val context = LocalContext.current
-                StepSlider(stringResource(R.string.haptic_strength), f.hapticGain, 0..Hardware.HAPTIC_GAIN_MAX, HAPTIC_STEP,
-                    { fmt("%d%%", it * 100 / Hardware.HAPTIC_GAIN_MAX) }) { gain ->
-                    vm.setHapticGain(gain)
-                }
-                ActionButton(stringResource(R.string.haptic_test), primary = false) {
-                    context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-                        ?.vibrate(VibrationEffect.createOneShot(TEST_BUZZ_MS, VibrationEffect.DEFAULT_AMPLITUDE))
+            val context = LocalContext.current
+            val levels by vm.haptics.collectAsStateWithLifecycle()
+            val vibrator = remember { context.getSystemService(VibratorManager::class.java)?.defaultVibrator }
+            Haptics.Kind.entries.forEach { kind ->
+                Text(stringResource(if (kind == Haptics.Kind.Touch) R.string.haptic_touch else R.string.haptic_alerts),
+                    style = MaterialTheme.typography.bodyLarge)
+                Chips(Haptics.Level.entries, levels[kind] ?: Haptics.Level.Medium, { hapticLabel(context, it) }) { level ->
+                    vm.setHaptic(kind, level)
+                    // A sample of that kind right away, at the new level
+                    val usage = if (kind == Haptics.Kind.Touch) VibrationAttributes.USAGE_TOUCH
+                        else VibrationAttributes.USAGE_NOTIFICATION
+                    val effect = if (kind == Haptics.Kind.Touch) VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+                        else VibrationEffect.createOneShot(TEST_BUZZ_MS, VibrationEffect.DEFAULT_AMPLITUDE)
+                    vibrator?.vibrate(effect, VibrationAttributes.createForUsage(usage))
                 }
             }
+            Hint(stringResource(R.string.haptic_how))
         }
     }
 }

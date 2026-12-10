@@ -81,7 +81,7 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 private const val FADE_MS = 350
 
 enum class Tool(val detail: InfoDetail.Kind? = null) {
-    None, Files, Log, Apps, Modules, Drain,
+    None, Files, Log, Apps, Modules, Drain, Settings,
     KernelInfo(InfoDetail.Kind.Kernel), BatteryInfo(InfoDetail.Kind.Battery), CpuInfo(InfoDetail.Kind.Processor),
     HeatInfo(InfoDetail.Kind.Heat), SleepInfo(InfoDetail.Kind.Sleep), MemInfo(InfoDetail.Kind.Memory),
 }
@@ -161,6 +161,7 @@ private fun Tabs(vm: MainViewModel) {
         Tool.Apps -> { AppsScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.Modules -> { ModulesScreen(vm, onClose = { tool = Tool.None }); return }
         Tool.Drain -> { DrainScreen(vm, onClose = { tool = Tool.None }); return }
+        Tool.Settings -> { SettingsScreen(onClose = { tool = Tool.None }); return }
         Tool.None -> Unit
         else -> tool.detail?.let { DetailScreen(vm, it, onClose = { tool = Tool.None }); return }
     }
