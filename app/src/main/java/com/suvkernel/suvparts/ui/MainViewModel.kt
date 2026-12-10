@@ -513,8 +513,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Tuning ----
 
+    /** The profile the kernel's values match now; null when they are the user's own mix */
+    fun activeProfile(t: Tuning): KernelRepo.Profile? {
+        val matches = KernelRepo.matchingProfiles(t, prefs.savedNodes, prefs.bootDefaults)
+        return matches.firstOrNull { it.name == prefs.lastProfile } ?: matches.firstOrNull()
+    }
+
     fun applyProfile(p: KernelRepo.Profile) {
         val t = _tuning.value ?: return
+        prefs.lastProfile = p.name
         if (p != KernelRepo.Profile.Default) {
             apply(KernelRepo.profile(p, t), "${p.name} profile applied")
             return

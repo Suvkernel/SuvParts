@@ -249,6 +249,20 @@ object KernelRepo {
     }
 
     /**
+     * Profiles whose values are the ones SuvParts sets at boot, in menu order.
+     * Compared with what was saved, not with the live files: the ROM's heat
+     * limits move the live max frequency all the time. Nothing saved for these
+     * files means the kernel keeps its own values, which is Kernel default.
+     */
+    fun matchingProfiles(t: Tuning, saved: Map<String, String>, bootDefaults: Map<String, String>): List<Profile> {
+        val paths = profile(Profile.Balanced, t).keys
+        if (paths.none { it in saved }) return listOf(Profile.Default)
+        return Profile.entries.filter { p ->
+            p != Profile.Default && profile(p, t, bootDefaults).all { (path, v) -> saved[path] == v }
+        }
+    }
+
+    /**
      * Writes each file; a LUN that does not exist is skipped. Returns the files
      * that took the value.
      */

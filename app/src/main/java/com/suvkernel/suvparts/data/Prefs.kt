@@ -62,6 +62,11 @@ class Prefs(context: Context) {
         get() = prefs.getLong(KEY_FULL_UAH, 0)
         set(value) = update { putLong(KEY_FULL_UAH, value) }
 
+    /** The profile picked last; settles a tie when two profiles have the same values */
+    var lastProfile: String?
+        get() = prefs.getString(KEY_LAST_PROFILE, null)
+        set(value) = update { if (value == null) remove(KEY_LAST_PROFILE) else putString(KEY_LAST_PROFILE, value) }
+
     /** Kernel files set from the Tuning tab or the node editor, path to value */
     val savedNodes: Map<String, String>
         get() = prefs.all.filterKeys { it.startsWith(NODE_PREFIX) }
@@ -174,6 +179,7 @@ class Prefs(context: Context) {
         const val KEY_HEAT = "heat_pause_c"
         const val KEY_BOOT_DEFAULTS = "boot_defaults"
         const val KEY_MONITOR = "battery_monitor"
+        const val KEY_LAST_PROFILE = "last_profile"
         const val KEY_MONITOR_HIDDEN = "monitor_hidden"
         const val KEY_FULL_UAH = "charge_full_uah"
         const val KEY_FULL_BY = "full_by_min"

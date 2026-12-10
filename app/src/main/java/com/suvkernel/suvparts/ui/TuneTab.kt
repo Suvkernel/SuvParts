@@ -1,5 +1,6 @@
 package com.suvkernel.suvparts.ui
 
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,7 +59,7 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
     val apply: (Map<String, String>) -> Unit = { vm.apply(it) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Hint(stringResource(R.string.tuning_hint))
-        ProfilesPanel(vm::applyProfile)
+        ProfilesPanel(vm.activeProfile(t), vm::applyProfile)
 
         SectionLabel(1, stringResource(R.string.sec_processor))
         t.cpus.forEach { c ->
@@ -119,32 +120,47 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
 }
 
 @Composable
-private fun ProfilesPanel(onPick: (Profile) -> Unit) {
+private fun ProfilesPanel(active: Profile?, onPick: (Profile) -> Unit) {
     Panel(stringResource(R.string.profiles_title), explain(R.string.ex_profiles, R.string.ex_profiles_when), accent = true) {
         // Two by two, each row the same height whatever the text length
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileTile(Profile.Default, stringResource(R.string.profile_default), stringResource(R.string.profile_default_hint), onPick)
-            ProfileTile(Profile.Battery, stringResource(R.string.profile_battery), stringResource(R.string.profile_battery_hint), onPick)
+            ProfileTile(Profile.Default, active, stringResource(R.string.profile_default), stringResource(R.string.profile_default_hint), onPick)
+            ProfileTile(Profile.Battery, active, stringResource(R.string.profile_battery), stringResource(R.string.profile_battery_hint), onPick)
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileTile(Profile.Balanced, stringResource(R.string.profile_balanced), stringResource(R.string.profile_balanced_hint), onPick)
-            ProfileTile(Profile.Gaming, stringResource(R.string.profile_gaming), stringResource(R.string.profile_gaming_hint), onPick)
+            ProfileTile(Profile.Balanced, active, stringResource(R.string.profile_balanced), stringResource(R.string.profile_balanced_hint), onPick)
+            ProfileTile(Profile.Gaming, active, stringResource(R.string.profile_gaming), stringResource(R.string.profile_gaming_hint), onPick)
         }
+        Hint(if (active != null) stringResource(R.string.profile_active, profileName(active))
+            else stringResource(R.string.profile_custom), if (active != null) Ink.Lime else Ink.Muted)
     }
 }
 
 @Composable
+private fun profileName(p: Profile) = stringResource(when (p) {
+    Profile.Default -> R.string.profile_default
+    Profile.Battery -> R.string.profile_battery
+    Profile.Balanced -> R.string.profile_balanced
+    Profile.Gaming -> R.string.profile_gaming
+})
+
+@Composable
 private fun androidx.compose.foundation.layout.RowScope.ProfileTile(
-    p: Profile, name: String, hint: String, onPick: (Profile) -> Unit,
+    p: Profile, active: Profile?, name: String, hint: String, onPick: (Profile) -> Unit,
 ) {
     val color = when (p) { Profile.Default -> Ink.Text; Profile.Battery -> Ink.Sky; Profile.Balanced -> Ink.Lime; Profile.Gaming -> Ink.Amber }
+    val on = p == active
     Column(
-        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Ink.Raised)
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp))
+            .background(if (on) color.copy(alpha = 0.16f) else Ink.Raised)
+            .border(if (on) 2.dp else 1.dp, if (on) color else color.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
             .clickable { onPick(p) }.padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(name, fontWeight = FontWeight.Bold, color = color)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.weight(1f))
+            if (on) Text("✓", color = color, fontWeight = FontWeight.Bold)
+        }
         Text(hint, fontSize = 11.sp, color = Ink.Muted, lineHeight = 14.sp)
     }
 }

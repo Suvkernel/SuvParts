@@ -564,4 +564,6 @@
     <string name="why_split">Screen on and screen off are counted separately from the exact moment the screen changes, with their own average current.</string>
     <string name="why_cost">With the screen off it does nothing until the next screen or charger event, so it never wakes the phone and does not add the drain it measures.</string>
     <string name="why_source">Current, voltage, power and temperature are read straight from the kernel\'s battery files with root, not through Android\'s battery service.</string>
+    <string name="profile_active">Active now: %1$s</string>
+    <string name="profile_custom">None active: the processor and graphics are on your own values.</string>
 </resources>
