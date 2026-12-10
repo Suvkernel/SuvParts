@@ -9,8 +9,10 @@ object SysFs {
     /** Reads many files in one root call; a missing or unreadable file maps to null */
     suspend fun readMany(paths: Collection<String>): Map<String, String?> {
         if (paths.isEmpty()) return emptyMap()
+        // $(<file) is read by the shell itself; cat forks a process per file, which at a
+        // half-second refresh cost close to a whole core
         val script = paths.joinToString(";") { p ->
-            "echo '$MARK ${p.q()}'; cat ${quote(p)} 2>/dev/null && echo '$MARK.ok'"
+            "echo '$MARK ${p.q()}'; v=\$(<${quote(p)}) 2>/dev/null && { print -r -- \"\$v\"; echo '$MARK.ok'; }"
         }
         val result = RootShell.run(script)
         if (result.code == -1) return emptyMap()

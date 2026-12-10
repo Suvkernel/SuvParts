@@ -213,8 +213,6 @@ private fun SafetyBanner(vm: MainViewModel) {
     }
 }
 
-/** Heat is checked less often than clocks; zones change slowly */
-private const val HEAT_REFRESH_MS = 3000L
 /** Over this a part counts as warm, over the next as hot */
 private const val WARM_C = 42f
 private const val HOT_C = 50f
@@ -225,10 +223,7 @@ private fun HeatPanel(vm: MainViewModel, onOpen: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Only while the app is on screen
     LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) {
-            vm.loadThermal()
-            delay(HEAT_REFRESH_MS)
-        } }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { everyMs(Refresh.HEAT_MS) { vm.loadThermal() } }
     }
     val state by vm.thermal.collectAsStateWithLifecycle()
     val st = state ?: return

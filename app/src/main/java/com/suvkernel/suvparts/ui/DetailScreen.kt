@@ -34,9 +34,6 @@ import com.suvkernel.suvparts.R
 import com.suvkernel.suvparts.data.InfoDetail.Kind
 import kotlinx.coroutines.delay
 
-/** Live values refresh this often; kernel and build facts barely change, so slower */
-private const val LIVE_REFRESH_MS = 2000L
-private const val SLOW_REFRESH_MS = 10_000L
 
 private fun titleOf(k: Kind) = when (k) {
     Kind.Kernel -> R.string.kernel_title
@@ -54,10 +51,9 @@ fun DetailScreen(vm: MainViewModel, kind: Kind, onClose: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(kind, lifecycle) {
         vm.clearDetail()
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) {
-            vm.loadDetail(kind)
-            delay(if (kind == Kind.Kernel || kind == Kind.Sleep) SLOW_REFRESH_MS else LIVE_REFRESH_MS)
-        } }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            everyMs(if (kind == Kind.Kernel || kind == Kind.Sleep) Refresh.SLOW_MS else Refresh.LIVE_MS) { vm.loadDetail(kind) }
+        }
     }
     val sections by vm.detail.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }

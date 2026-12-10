@@ -199,7 +199,7 @@ fun BigNumber(value: String, unit: String, color: Color = Ink.Text) {
 /** Thin bar for a value inside a range, with a marker for a limit when given */
 @Composable
 fun Meter(fraction: Float, color: Color = Ink.Lime, mark: Float? = null, height: Dp = 8.dp) {
-    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "meter")
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(METER_MOVE_MS), label = "meter")
     Canvas(Modifier.fillMaxWidth().height(height)) {
         val r = size.height / 2
         drawLine(Ink.Raised, Offset(r, r), Offset(size.width - r, r), size.height, StrokeCap.Round)
@@ -214,7 +214,7 @@ fun Meter(fraction: Float, color: Color = Ink.Lime, mark: Float? = null, height:
 /** Ring gauge, used for the battery level */
 @Composable
 fun Ring(fraction: Float, color: Color, size: Dp, stroke: Dp = 10.dp, center: @Composable () -> Unit) {
-    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "ring")
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(METER_MOVE_MS), label = "ring")
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val s = Stroke(stroke.toPx(), cap = StrokeCap.Round)
@@ -433,6 +433,11 @@ fun Loader(label: String? = null, modifier: Modifier = Modifier) {
 
 /** Width of the moving lime segment of [SweepBar], as a share of the track */
 private const val SWEEP_WIDTH = 0.3f
+/**
+ * Meters glide to a new reading in this long; well under [Refresh.LIVE_MS], so the screen is
+ * still between readings instead of redrawing at 120 Hz the whole time
+ */
+private const val METER_MOVE_MS = 200
 private const val SWEEP_MS = 1200
 
 /** Indeterminate progress: a lime segment sliding along a rounded track */

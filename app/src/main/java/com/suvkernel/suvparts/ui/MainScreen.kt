@@ -65,8 +65,6 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 
-/** How often the live values refresh while the app is visible */
-private const val REFRESH_INTERVAL_MS = 1000L
 
 private enum class Tab(val icon: ImageVector, val label: Int) {
     Home(Icons.Outlined.GridView, R.string.tab_home),
@@ -136,10 +134,7 @@ private fun Tabs(vm: MainViewModel) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                vm.refreshLive()
-                delay(REFRESH_INTERVAL_MS)
-            }
+            everyMs(Refresh.LIVE_MS) { vm.refreshLive() }
         }
     }
     val snackbar = remember { SnackbarHostState() }

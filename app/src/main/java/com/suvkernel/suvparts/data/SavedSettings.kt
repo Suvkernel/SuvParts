@@ -24,8 +24,8 @@ object SavedSettings {
         if (paths.isEmpty()) return emptyMap()
         val script = paths.joinToString("; ") { p ->
             val q = SysFs.quote(p)
-            // head, not the shell's read: read takes a byte at a time, and /proc/sys files answer only the first read
-            "v=\$(head -n1 $q 2>/dev/null) && echo $q=\"\$v\""
+            // $(<file), not read: read takes a byte at a time and /proc/sys files answer only the first read
+            "v=\$(<$q) 2>/dev/null && echo $q=\"\${v%%\"\n\"*}\""
         }
         return RootShell.run(script).out.mapNotNull { l ->
             l.split('=', limit = 2).takeIf { it.size == 2 && it[1].isNotBlank() }?.let { it[0] to writable(it[0], it[1].trim()) }

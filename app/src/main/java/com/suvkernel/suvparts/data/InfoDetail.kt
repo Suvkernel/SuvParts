@@ -25,8 +25,9 @@ object InfoDetail {
 
     private const val HELPERS =
         // rv SECTION LABEL FILE FORMAT (not r: mksh has an alias by that name): prints the line only when the file has a value
-        // head, not the shell's read: read takes a byte at a time, and /proc/sys files answer only the first read
-        "rv(){ v=\$(head -n1 \"\$3\" 2>/dev/null); [ -n \"\$v\" ] && echo \"\$1|\$2|\$v|\${4:-raw}\"; }; " +
+        // $(<file), not read: read takes a byte at a time and /proc/sys files answer only the
+        // first read; $(<file) reads whole blocks without forking, then keep the first line
+        "rv(){ v=\$(<\"\$3\") 2>/dev/null; v=\${v%%\"\n\"*}; [ -n \"\$v\" ] && echo \"\$1|\$2|\$v|\${4:-raw}\"; }; " +
         "ev(){ [ -n \"\$3\" ] && echo \"\$1|\$2|\$3|\${4:-raw}\"; }; "
 
     private val scripts = mapOf(
@@ -141,15 +142,16 @@ object InfoDetail {
         """,
         Kind.Processor to """
             for p in /sys/devices/system/cpu/cpufreq/policy*; do
-              s="Cores ${'$'}(cat ${'$'}p/related_cpus)"
+              s="Cores ${'$'}(<${'$'}p/related_cpus)"
               rv "${'$'}s" Governor ${'$'}p/scaling_governor
               rv "${'$'}s" Now ${'$'}p/scaling_cur_freq khz
               rv "${'$'}s" "Allowed min" ${'$'}p/scaling_min_freq khz
               rv "${'$'}s" "Allowed max" ${'$'}p/scaling_max_freq khz
               rv "${'$'}s" "Chip min" ${'$'}p/cpuinfo_min_freq khz
               rv "${'$'}s" "Chip max" ${'$'}p/cpuinfo_max_freq khz
-              ev "${'$'}s" "Most used speed" "${'$'}(sort -k2 -rn ${'$'}p/stats/time_in_state 2>/dev/null | head -1 | cut -d' ' -f1)" khz
-              ev "${'$'}s" Steps "${'$'}(wc -w < ${'$'}p/scaling_available_frequencies)"
+              b=; bt=0; while read -r f t; do [ "${'$'}t" -gt "${'$'}bt" ] && { b=${'$'}f; bt=${'$'}t; }; done < ${'$'}p/stats/time_in_state 2>/dev/null
+              ev "${'$'}s" "Most used speed" "${'$'}b" khz
+              set -- ${'$'}(<${'$'}p/scaling_available_frequencies) 2>/dev/null; ev "${'$'}s" Steps "${'$'}#"
             done
             for c in /sys/devices/system/cpu/cpu[0-9]*; do
               n=${'$'}{c##*cpu}; o=1; read -r o < ${'$'}c/online 2>/dev/null
@@ -165,9 +167,10 @@ object InfoDetail {
             rv Graphics Governor ${'$'}G/devfreq/governor
             rv Graphics Temperature ${'$'}G/temp millic
             rv Graphics "Heat limited" ${'$'}G/throttling bool
-            ev Load "Last 1, 5, 15 min" "${'$'}(cut -d' ' -f1-3 /proc/loadavg)"
-            ev Load "Running / all tasks" "${'$'}(cut -d' ' -f4 /proc/loadavg)"
-            ev Load "Processor pressure" "${'$'}(head -1 /proc/pressure/cpu)" psi
+            set -- ${'$'}(</proc/loadavg)
+            ev Load "Last 1, 5, 15 min" "${'$'}1 ${'$'}2 ${'$'}3"
+            ev Load "Running / all tasks" "${'$'}4"
+            rv Load "Processor pressure" /proc/pressure/cpu psi
         """,
         Kind.Heat to """
             for z in /sys/class/thermal/thermal_zone*; do
@@ -198,7 +201,7 @@ object InfoDetail {
             Z=/sys/block/zram0
             rv Zram Size ${'$'}Z/disksize bytes
             rv Zram Compression ${'$'}Z/comp_algorithm bracket
-            set -- ${'$'}(cat ${'$'}Z/mm_stat 2>/dev/null)
+            set -- ${'$'}(<${'$'}Z/mm_stat) 2>/dev/null
             ev Zram "Stored" "${'$'}1" bytes
             ev Zram "Takes up" "${'$'}2" bytes
             ev Zram "Memory used" "${'$'}3" bytes
@@ -210,9 +213,9 @@ object InfoDetail {
             rv Settings "Kept free" /proc/sys/vm/min_free_kbytes kb
             rv Settings "Watermark scale" /proc/sys/vm/watermark_scale_factor
             rv Settings "Multi-gen LRU" /sys/kernel/mm/lru_gen/enabled
-            ev Pressure Memory "${'$'}(head -1 /proc/pressure/memory)" psi
-            ev Pressure Storage "${'$'}(head -1 /proc/pressure/io)" psi
-            ev Pressure Processor "${'$'}(head -1 /proc/pressure/cpu)" psi
+            rv Pressure Memory /proc/pressure/memory psi
+            rv Pressure Storage /proc/pressure/io psi
+            rv Pressure Processor /proc/pressure/cpu psi
         """,
     )
 
