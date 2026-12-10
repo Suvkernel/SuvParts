@@ -87,6 +87,8 @@ data class Tuning(
     val qdisc: String = "",
     /** Null when the kernel was built without schedstats */
     val schedstats: Boolean? = null,
+    /** Null when the kernel has no such teo knob */
+    val teoScreenOffTick: Boolean? = null,
     val pageCluster: Int = 0,
     val thp: String = "",
     val thpChoices: List<String> = emptyList(),

@@ -102,6 +102,7 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
                 }
             }
         }
+        IdlePanel(t, apply)
 
         SectionLabel(2, stringResource(R.string.sec_graphics))
         GpuPanel(t, apply)
@@ -279,5 +280,16 @@ internal fun ToolRow(title: String, hint: String, onClick: () -> Unit) {
             Hint(hint)
         }
         Text("→", fontFamily = Mono, color = Ink.Lime, fontSize = 20.sp)
+    }
+}
+
+/** Shown only on kernels with the Suvkernel teo screen-off knob */
+@Composable
+private fun IdlePanel(t: Tuning, apply: (Map<String, String>) -> Unit) {
+    val on = t.teoScreenOffTick ?: return
+    Panel(stringResource(R.string.idle_title), explain(R.string.ex_idle, R.string.ex_idle_when, R.string.ex_idle_default)) {
+        SwitchRow(stringResource(R.string.idle_screen_off_tick), stringResource(R.string.idle_screen_off_tick_hint), on) {
+            apply(KernelRepo.teoScreenOffTick(it))
+        }
     }
 }

@@ -91,6 +91,7 @@ object KernelRepo {
         Nodes.ioScheduler(Nodes.BLOCK_DEVICES.first()), Nodes.readAhead(Nodes.BLOCK_DEVICES.first()),
         Nodes.TCP_CONGESTION, Nodes.TCP_AVAILABLE, Nodes.SCHED_ENERGY_AWARE,
         Nodes.DEFAULT_QDISC, Nodes.SCHEDSTATS,
+        Nodes.TEO_SCREEN_OFF_TICK,
         Nodes.ZRAM_ALGO, Nodes.ZRAM_SIZE, Nodes.PAGE_CLUSTER, Nodes.THP,
     )
 
@@ -132,6 +133,7 @@ object KernelRepo {
             energyAware = s(Nodes.SCHED_ENERGY_AWARE) == "1",
             qdisc = s(Nodes.DEFAULT_QDISC),
             schedstats = v[Nodes.SCHEDSTATS]?.let { it.trim() == "1" },
+            teoScreenOffTick = v[Nodes.TEO_SCREEN_OFF_TICK]?.let { it.trim() == "Y" },
             pageCluster = i(Nodes.PAGE_CLUSTER),
             thp = SysFs.selected(v[Nodes.THP]),
             thpChoices = SysFs.choices(v[Nodes.THP]),
@@ -177,6 +179,7 @@ object KernelRepo {
     fun tcp(algo: String) = mapOf(Nodes.TCP_CONGESTION to algo)
     fun qdisc(q: String) = mapOf(Nodes.DEFAULT_QDISC to q)
     fun schedstats(on: Boolean) = mapOf(Nodes.SCHEDSTATS to if (on) "1" else "0")
+    fun teoScreenOffTick(on: Boolean) = mapOf(Nodes.TEO_SCREEN_OFF_TICK to if (on) "Y" else "N")
     fun energyAware(on: Boolean) = mapOf(Nodes.SCHED_ENERGY_AWARE to if (on) "1" else "0")
     fun pageCluster(v: Int) = mapOf(Nodes.PAGE_CLUSTER to v.toString())
     fun thp(mode: String) = mapOf(Nodes.THP to mode)

@@ -82,6 +82,9 @@ object Nodes {
     /** Scheduler statistics: costs a little on every task switch, only tracing tools read it */
     const val SCHEDSTATS = "/proc/sys/kernel/sched_schedstats"
 
+    /** Suvkernel teo: Y lets idle cores stop the tick more readily while the screen is off */
+    const val TEO_SCREEN_OFF_TICK = "/sys/module/teo/parameters/screen_off_tick"
+
     const val PAGE_CLUSTER = "/proc/sys/vm/page-cluster"
     const val THP = "/sys/kernel/mm/transparent_hugepage/enabled"
     /** Xiaomi charger: 1 cuts power from the charger, the phone runs on battery */

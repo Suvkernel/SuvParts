@@ -567,6 +567,12 @@
     <string name="profile_active">Active now: %1$s</string>
     <string name="profile_custom">None active: the processor and graphics are on your own values.</string>
     <string name="sched_stats">Scheduler statistics</string>
+    <string name="idle_title">CPU idle</string>
+    <string name="ex_idle">When a core has nothing to do, the teo governor picks how deeply it sleeps. Deeper saves more power but takes longer to wake, so it only pays when the core stays asleep long enough.</string>
+    <string name="ex_idle_when">Leave it on. Off brings back stock teo, for comparing battery drain.</string>
+    <string name="ex_idle_default">On.</string>
+    <string name="idle_screen_off_tick">Deeper sleep with the screen off</string>
+    <string name="idle_screen_off_tick_hint">Idle cores sleep longer and deeper while the screen is off. No change with the screen on</string>
     <string name="sched_stats_hint">Off saves a little work on every task switch; only tracing tools read them</string>
     <string name="net_qdisc">Network queue</string>
     <string name="ex_qdisc">How packets wait to be sent. fq paces each connection, which is what bbr is built for; fq_codel keeps queues short; pfifo_fast is a plain line.</string>
