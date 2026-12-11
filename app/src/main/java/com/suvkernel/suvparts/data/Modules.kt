@@ -11,7 +11,7 @@ import com.suvkernel.suvparts.root.RootShell
  * once Android runs, so for those only what /sys/module shows is known.
  */
 object Modules {
-    val LIB_DIR = "${Nodes.APP_ROOT_DIR}/modules"
+    val LIB_DIR get() = "${Nodes.APP_ROOT_DIR}/modules"
 
     /** A module name as the kernel writes it; anything else is never put in a command */
     private val NAME = Regex("^[A-Za-z0-9_-]+$")
@@ -111,6 +111,8 @@ object Modules {
     suspend fun load(path: String, params: String = ""): String? {
         if (!path.startsWith("$LIB_DIR/") || path.contains("..")) return "Only modules in the library can be loaded"
         if (badParams(params).isNotEmpty()) return "Parameters must look like name=value"
+        // Android lets only root load a module from /data; the ROM's helper can load the ones it ships
+        if (RootShell.viaHelper) return "Loading your own modules needs root"
         val r = RootShell.run("insmod ${SysFs.quote(path)} ${params.trim()} 2>&1")
         return if (r.ok) null else r.text.ifBlank { "insmod failed" }
     }

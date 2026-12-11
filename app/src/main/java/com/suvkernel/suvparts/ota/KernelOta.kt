@@ -1,5 +1,6 @@
 package com.suvkernel.suvparts.ota
 
+import com.suvkernel.suvparts.data.Nodes
 import com.suvkernel.suvparts.data.SysFs
 import com.suvkernel.suvparts.root.RootShell
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +16,7 @@ object KernelOta {
     /** How many past releases the changelog shows */
     private const val HISTORY_COUNT = 8
     /** Where root unpacks the zip; app storage is not reachable by every flasher step */
-    private const val WORK_DIR = "/data/local/tmp/suvparts-ota"
+    private val WORK_DIR get() = "${Nodes.ROOT_TMP_DIR}/suvparts-ota"
     /** AnyKernel3's update-binary: API version, output fd, zip */
     private const val AK3_API = 3
     private const val AK3_OUT_FD = 1

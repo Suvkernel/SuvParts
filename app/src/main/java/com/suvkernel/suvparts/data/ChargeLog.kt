@@ -10,10 +10,10 @@ import kotlinx.coroutines.sync.withLock
  * notification; it only reads a few files every [SAMPLE_SEC] while plugged in.
  */
 object ChargeLog {
-    private const val DIR = Nodes.APP_ROOT_DIR
-    private const val SCRIPT = "$DIR/chglog.sh"
-    private const val PID = "$DIR/chglog.pid"
-    private const val LOG = "$DIR/charge.csv"
+    private val DIR get() = Nodes.APP_ROOT_DIR
+    private val SCRIPT get() = "$DIR/chglog.sh"
+    private val PID get() = "$DIR/chglog.pid"
+    private val LOG get() = "$DIR/charge.csv"
     /** Seconds between samples while charging, and between checks while not */
     private const val SAMPLE_SEC = 10
     private const val IDLE_SEC = 30

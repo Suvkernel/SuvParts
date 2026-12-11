@@ -196,6 +196,7 @@ object Tr {
         "Bad module name" to R.string.rt_bad_module_name,
         "Only modules in the library can be loaded" to R.string.rt_only_modules_in_the_library_can_be_loaded,
         "Parameters must look like name=value" to R.string.rt_parameters_must_look_like_name_value,
+        "Loading your own modules needs root" to R.string.rt_loading_your_own_modules_needs_root,
         "Could not copy the module" to R.string.rt_could_not_copy_the_module,
         "Could not reach GitHub" to R.string.rt_could_not_reach_github,
         "Download failed" to R.string.rt_download_failed,

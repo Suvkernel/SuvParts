@@ -13,7 +13,7 @@ object Drain {
     private const val CPU = "/proc/uid_cputime/show_uid_stat"
     private const val IO = "/proc/uid_io/stats"
     const val BOOT_ID = "/proc/sys/kernel/random/boot_id"
-    const val BASE = "${Nodes.APP_ROOT_DIR}/uid_base"
+    val BASE get() = "${Nodes.APP_ROOT_DIR}/uid_base"
     private const val CAPACITY = "/sys/class/power_supply/battery/capacity"
     private const val SEP = "@@"
     private const val NOW = "@@now"
@@ -21,7 +21,7 @@ object Drain {
     /** Header (time, percent, boot id), processor counts, then storage counts */
     private const val SNAP = "echo \"\$(date +%s) \$(cat $CAPACITY) \$(cat $BOOT_ID)\"; cat $CPU; echo $SEP; cat $IO"
     /** Shell command that saves a fresh starting point; also used by the charge log loop */
-    const val SNAP_CMD = "{ $SNAP; } > $BASE.t && mv $BASE.t $BASE"
+    val SNAP_CMD get() = "{ $SNAP; } > $BASE.t && mv $BASE.t $BASE"
 
     private const val US_PER_MS = 1000L
     /** uid_io columns: uid, then fg rchar wchar read_bytes write_bytes, then the same for bg */

@@ -188,4 +188,5 @@
     <string name="rt_could_not_reach_github">Не удалось подключиться к GitHub</string>
     <string name="rt_download_failed">Не удалось загрузить</string>
     <string name="rt_could_not_read_the_zip">Не удалось прочитать zip-архив</string>
+    <string name="rt_loading_your_own_modules_needs_root">Для загрузки своих модулей нужен root</string>
 </resources>

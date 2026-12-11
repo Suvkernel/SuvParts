@@ -1,5 +1,7 @@
 package com.suvkernel.suvparts.data
 
+import com.suvkernel.suvparts.root.RootShell
+
 /** Kernel files SuvParts reads and writes */
 object Nodes {
     const val OSRELEASE = "/proc/sys/kernel/osrelease"
@@ -121,8 +123,13 @@ object Nodes {
     const val TOUCH_RATE_NORMAL = "0"
     const val TOUCH_RATE_FAST_READ = "480HZ"
 
-    /** Root-only home for the kernel backup and the charge log */
-    const val APP_ROOT_DIR = "/data/adb/suvparts"
+    /** Root-only home for the kernel backup and the charge log, on a rooted phone */
+    private const val ROOT_HOME = "/data/adb/suvparts"
+    /** The same, when a ROM ships SuvParts with its suvpartsd helper instead of root */
+    private const val HELPER_HOME = "/data/misc/suvparts"
+    val APP_ROOT_DIR get() = if (RootShell.viaHelper) HELPER_HOME else ROOT_HOME
+    /** Scratch space root can hand to pm and the zip installer */
+    val ROOT_TMP_DIR get() = if (RootShell.viaHelper) "$HELPER_HOME/tmp" else "/data/local/tmp"
 
     /** Only files under these may be read or written from the node editor */
     val EDITABLE_ROOTS = listOf("/sys/", "/proc/sys/")

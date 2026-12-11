@@ -9,8 +9,8 @@ import com.suvkernel.suvparts.root.RootShell
  * change takes effect within seconds and needs the app to stay open for none of it.
  */
 object SmartCharge {
-    const val CONF = "${Nodes.APP_ROOT_DIR}/chgrules.conf"
-    const val STATE = "${Nodes.APP_ROOT_DIR}/chgrules.state"
+    val CONF get() = "${Nodes.APP_ROOT_DIR}/chgrules.conf"
+    val STATE get() = "${Nodes.APP_ROOT_DIR}/chgrules.state"
 
     /** Hot-pause range offered, in °C; batteries age fastest charging above about 40 °C */
     val HEAT_RANGE = 38..46

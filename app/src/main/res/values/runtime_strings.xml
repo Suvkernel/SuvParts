@@ -189,4 +189,5 @@
     <string name="rt_could_not_reach_github">Could not reach GitHub</string>
     <string name="rt_download_failed">Download failed</string>
     <string name="rt_could_not_read_the_zip">Could not read the zip</string>
+    <string name="rt_loading_your_own_modules_needs_root">Loading your own modules needs root</string>
 </resources>

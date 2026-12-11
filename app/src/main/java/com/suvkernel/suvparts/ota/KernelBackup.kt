@@ -7,11 +7,12 @@ import com.suvkernel.suvparts.root.RootShell
 /**
  * One copy of the kernel the phone ran before the last flash: the boot and
  * dtbo partitions of the active slot, the two that the AnyKernel3 zip writes.
- * Kept under /data/adb, which only root can read and a factory reset clears.
+ * Kept under /data/adb (or the helper's /data/misc/suvparts), which only root can
+ * read and a factory reset clears.
  */
 object KernelBackup {
-    private const val DIR = "${Nodes.APP_ROOT_DIR}/backup"
-    private const val INFO = "$DIR/info"
+    private val DIR get() = "${Nodes.APP_ROOT_DIR}/backup"
+    private val INFO get() = "$DIR/info"
     /** Partitions the Suvkernel zip changes, so the ones a rollback has to put back */
     private val PARTS = listOf("boot", "dtbo")
     private const val BY_NAME = "/dev/block/by-name"

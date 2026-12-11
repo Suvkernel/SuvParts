@@ -1,5 +1,6 @@
 package com.suvkernel.suvparts.ota
 
+import com.suvkernel.suvparts.data.Nodes
 import android.content.Context
 import android.content.pm.PackageManager
 import com.suvkernel.suvparts.data.SysFs
@@ -10,7 +11,7 @@ import java.io.File
 object AppOta {
     private val LATEST_URL = "${GitHub.repoApi("SuvParts")}/releases/latest"
     /** pm cannot read the app's own cache; root copies the APK here first */
-    private const val STAGE = "/data/local/tmp/suvparts-update.apk"
+    private val STAGE get() = "${Nodes.ROOT_TMP_DIR}/suvparts-update.apk"
 
     data class Release(
         val version: String,
@@ -76,7 +77,7 @@ object AppOta {
      */
     suspend fun install(context: Context, apk: File): RootShell.Result {
         val activity = "${context.packageName}/.ui.MainActivity"
-        val script = "cp ${SysFs.quote(apk.absolutePath)} $STAGE && chmod 644 $STAGE && " +
+        val script = "mkdir -p ${Nodes.ROOT_TMP_DIR} && cp ${SysFs.quote(apk.absolutePath)} $STAGE && chmod 644 $STAGE && " +
             "pm install -r $STAGE 2>&1; rc=\$?; rm -f $STAGE; " +
             "[ \$rc -eq 0 ] && am start -n $activity >/dev/null 2>&1; [ \$rc -eq 0 ]"
         return RootShell.run(script)
