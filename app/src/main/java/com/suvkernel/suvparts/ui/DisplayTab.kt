@@ -36,7 +36,9 @@ fun displayTab(vm: MainViewModel): LazyListScope.() -> Unit = {
     item { RefreshPanel(vm) }
     item { DcPanel(snapOf(vm), vm::setDcDimming, vm::setDcThreshold) }
     item { HowDcWorks() }
-    item { SectionLabel(1, stringResource(R.string.sec_touch)) }
+    item { SectionLabel(1, stringResource(R.string.sec_flashlight)) }
+    item { FlashlightPanel(vm) }
+    item { SectionLabel(2, stringResource(R.string.sec_touch)) }
     item { FeelPanels(vm) }
 }
 
@@ -80,6 +82,37 @@ private fun DcPanel(s: Snapshot, onToggle: (Boolean) -> Unit, onThreshold: (Int)
             Hint(stringResource(R.string.dc_threshold_hint))
         }
         Hint(stringResource(R.string.dc_tile_hint))
+    }
+}
+
+/** Flashlight steps in mA; 0 leaves it to the ROM (125 mA), 500 is the LED's own limit */
+private val FLASHLIGHT_LEVELS = listOf(0 to R.string.flash_normal, 200 to R.string.flash_bright,
+    300 to R.string.flash_brighter, 500 to R.string.flash_max)
+/** What the ROM asks for when the setting is 0 */
+private const val FLASHLIGHT_ROM_MA = 125
+private const val FLASHLIGHT_MAX_MA = 500
+
+@Composable
+private fun FlashlightPanel(vm: MainViewModel) {
+    LaunchedEffect(Unit) { vm.loadFlashlight() }
+    val read by vm.flashlightRead.collectAsStateWithLifecycle()
+    val ma by vm.flashlight.collectAsStateWithLifecycle()
+    if (!read) return
+    Panel(stringResource(R.string.flash_title), accent = (ma ?: 0) > 0) {
+        val now = ma
+        if (now == null) {
+            NotInBuild(stringResource(R.string.missing_flash))
+            return@Panel
+        }
+        val c = LocalContext.current
+        // A value set by hand shows as the nearest step
+        val current = FLASHLIGHT_LEVELS.minBy { kotlin.math.abs(it.first - now) }.first
+        Chips(FLASHLIGHT_LEVELS.map { it.first }, current, { level ->
+            val name = c.getString(FLASHLIGHT_LEVELS.first { it.first == level }.second)
+            fmt("%s · %d mA", name, if (level == 0) FLASHLIGHT_ROM_MA else level)
+        }, vm::setFlashlight)
+        Hint(stringResource(R.string.flash_hint))
+        if (now >= FLASHLIGHT_MAX_MA) Hint(stringResource(R.string.flash_max_hint), Ink.Amber)
     }
 }
 

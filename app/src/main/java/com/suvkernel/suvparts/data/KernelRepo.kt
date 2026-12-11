@@ -18,8 +18,8 @@ object KernelRepo {
         Nodes.DC_DIMMING, Nodes.DC_THRESHOLD, Nodes.CHARGE_END, Nodes.CHARGE_START,
         Nodes.CAPACITY, Nodes.STATUS, Nodes.BATT_CURRENT, Nodes.BATT_VOLTAGE, Nodes.BATT_POWER,
         Nodes.BATT_TEMP, Nodes.BOARD_TEMP, Nodes.CYCLES, Nodes.CHARGE_FULL, Nodes.CHARGE_FULL_DESIGN,
-        Nodes.HEALTH, Nodes.USB_ONLINE, Nodes.USB_VOLTAGE, Nodes.USB_CURRENT, Nodes.USB_POWER,
-        Nodes.USB_TYPE, Nodes.INPUT_SUSPEND, Nodes.GPU_MODEL, Nodes.GPU_CLOCK, Nodes.GPU_BUSY,
+        Nodes.HEALTH, Nodes.CHARGE_TYPE, Nodes.USB_ONLINE, Nodes.USB_VOLTAGE, Nodes.USB_CURRENT, Nodes.USB_POWER,
+        Nodes.USB_TYPE, Nodes.USB_INPUT_LIMIT, Nodes.INPUT_SUSPEND, Nodes.GPU_MODEL, Nodes.GPU_CLOCK, Nodes.GPU_BUSY,
         Nodes.ZRAM_ALGO, Nodes.ZRAM_RECOMP, Nodes.ZRAM_MM_STAT,
     ) + cpuLiveFiles
 
@@ -54,11 +54,13 @@ object KernelRepo {
             chargeFullUah = l(Nodes.CHARGE_FULL),
             chargeFullDesignUah = l(Nodes.CHARGE_FULL_DESIGN),
             health = s(Nodes.HEALTH),
+            chargeType = s(Nodes.CHARGE_TYPE),
             usbOnline = s(Nodes.USB_ONLINE) == "1",
             usbVoltageUv = l(Nodes.USB_VOLTAGE),
             usbCurrentUa = l(Nodes.USB_CURRENT),
             usbPowerUw = l(Nodes.USB_POWER),
             usbType = SysFs.selected(v[Nodes.USB_TYPE]),
+            usbInputLimitUa = l(Nodes.USB_INPUT_LIMIT),
             inputSuspended = s(Nodes.INPUT_SUSPEND) == "1",
             powerSupported = v[Nodes.USB_POWER] != null && v[Nodes.BATT_POWER] != null,
             inputSuspendSupported = v[Nodes.INPUT_SUSPEND] != null,
@@ -179,6 +181,12 @@ object KernelRepo {
     fun tcp(algo: String) = mapOf(Nodes.TCP_CONGESTION to algo)
     fun qdisc(q: String) = mapOf(Nodes.DEFAULT_QDISC to q)
     fun schedstats(on: Boolean) = mapOf(Nodes.SCHEDSTATS to if (on) "1" else "0")
+    /** Flashlight current in mA, or null on a kernel without the setting */
+    suspend fun flashlightMa(): Int? = SysFs.readMany(listOf(Nodes.FLASHLIGHT_MA))[Nodes.FLASHLIGHT_MA]
+        ?.trim()?.toIntOrNull()
+
+    fun flashlight(ma: Int) = mapOf(Nodes.FLASHLIGHT_MA to ma.toString())
+
     fun teoScreenOffTick(on: Boolean) = mapOf(Nodes.TEO_SCREEN_OFF_TICK to if (on) "Y" else "N")
     fun energyAware(on: Boolean) = mapOf(Nodes.SCHED_ENERGY_AWARE to if (on) "1" else "0")
     fun pageCluster(v: Int) = mapOf(Nodes.PAGE_CLUSTER to v.toString())

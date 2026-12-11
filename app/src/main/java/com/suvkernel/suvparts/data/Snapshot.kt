@@ -1,5 +1,7 @@
 package com.suvkernel.suvparts.data
 
+import kotlin.math.abs
+
 data class CpuCluster(
     val policy: Int,
     val name: String,
@@ -17,6 +19,7 @@ data class CpuCluster(
 )
 
 /** Live values for the Home and Power tabs, read once a second */
+
 data class Snapshot(
     val kernelRelease: String = "",
     val kernelVersion: String = "",
@@ -38,11 +41,13 @@ data class Snapshot(
     val chargeFullUah: Long = 0,
     val chargeFullDesignUah: Long = 0,
     val health: String = "",
+    val chargeType: String = "",
     val usbOnline: Boolean = false,
     val usbVoltageUv: Long = 0,
     val usbCurrentUa: Long = 0,
     val usbPowerUw: Long = 0,
     val usbType: String = "",
+    val usbInputLimitUa: Long = 0,
     val inputSuspended: Boolean = false,
     /** Real watts from power_now; older Suvkernel builds do not have it */
     val powerSupported: Boolean = false,
@@ -63,6 +68,17 @@ data class Snapshot(
     val healthPercent get() =
         if (chargeFullDesignUah > 0) (chargeFullUah * 100 / chargeFullDesignUah).toInt() else 0
     val chargeLimitOn get() = chargeEnd in 1..99
+    /**
+     * Charging speed: the power going into the battery. The USB side's own
+     * reading is useless behind the charge pump (a PPS charger reads under 1 W
+     * while 22 W go in), so this comes from the fuel gauge; the gauge counts
+     * charging as negative.
+     */
+    val chargeWatts: Double get() = when {
+        battPowerUw != 0L -> abs(battPowerUw) / 1e6
+        else -> abs(battCurrentUa) / 1e6 * battVoltageUv / 1e6
+    }
+    val isCharging get() = status == "Charging"
 }
 
 /** Values for the Tuning tab, read when it opens and after each change */

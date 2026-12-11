@@ -501,6 +501,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Touch and vibration ----
 
+    /** Flashlight current in mA (0 = the ROM's own); null until read or on an older kernel */
+    private val _flashlight = MutableStateFlow<Int?>(null)
+    val flashlight: StateFlow<Int?> = _flashlight.asStateFlow()
+    private val _flashlightRead = MutableStateFlow(false)
+    val flashlightRead: StateFlow<Boolean> = _flashlightRead.asStateFlow()
+
+    fun loadFlashlight() {
+        viewModelScope.launch {
+            _flashlight.value = KernelRepo.flashlightMa()
+            _flashlightRead.value = true
+        }
+    }
+
+    /** Kept for boot like every other setting, and undone by Restore defaults */
+    fun setFlashlight(ma: Int) {
+        viewModelScope.launch {
+            val values = KernelRepo.flashlight(ma)
+            SavedSettings.rememberBefore(prefs, values.keys)
+            val ok = KernelRepo.writeAll(values)
+            prefs.saveNodes(ok)
+            savedChanged()
+            if (ok.isEmpty()) _message.value = str(R.string.msg_kernel_refused)
+            _flashlight.value = KernelRepo.flashlightMa()
+        }
+    }
+
     fun loadFeel() {
         viewModelScope.launch { _feel.value = Hardware.feel() }
     }

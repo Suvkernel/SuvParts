@@ -25,6 +25,8 @@ object Nodes {
     const val CHARGE_FULL = "$BATT/charge_full"
     const val CHARGE_FULL_DESIGN = "$BATT/charge_full_design"
     const val HEALTH = "$BATT/health"
+    /** Fast, Taper (topping up near full), Trickle or Standard */
+    const val CHARGE_TYPE = "$BATT/charge_type"
 
     private const val USB = "/sys/class/power_supply/usb"
     const val USB_ONLINE = "$USB/online"
@@ -32,6 +34,14 @@ object Nodes {
     const val USB_CURRENT = "$USB/current_now"
     const val USB_POWER = "$USB/power_now"
     const val USB_TYPE = "$USB/usb_type"
+    /** Most current the phone draws from the charger; the charger's own limit for PD */
+    const val USB_INPUT_LIMIT = "$USB/input_current_limit"
+
+    /**
+     * Suvkernel 4.7+: flashlight current in mA, 0 = what the camera HAL asks
+     * for (125 mA on redwood). Only the flashlight; the camera's flash keeps its own.
+     */
+    const val FLASHLIGHT_MA = "/sys/module/camera/parameters/flashlight_ma"
 
     /** cpufreq policies on SM7325: little cores 0-3, big 4-6, prime 7 */
     val CPU_POLICIES = listOf(0 to "Little (0–3)", 4 to "Big (4–6)", 7 to "Prime (7)")

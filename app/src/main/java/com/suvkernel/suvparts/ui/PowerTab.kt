@@ -59,7 +59,7 @@ fun powerTab(vm: MainViewModel, open: (Tool) -> Unit): LazyListScope.() -> Unit 
     item {
         val s = snapOf(vm)
         ScreenHeader(stringResource(R.string.tab_power),
-            if (s.usbOnline) "${s.usbType.ifEmpty { "charger" }} · ${s.capacity}%" else "on battery · ${s.capacity}%")
+            if (s.usbOnline) "${chargerName(s.usbType)} · ${s.capacity}%" else "on battery · ${s.capacity}%")
     }
     item { LivePowerPanel(snapOf(vm)) }
     item { MonitorPanel(vm) }
@@ -77,19 +77,15 @@ fun powerTab(vm: MainViewModel, open: (Tool) -> Unit): LazyListScope.() -> Unit 
 private fun LivePowerPanel(s: Snapshot) {
     val charging = s.usbOnline
     Panel(accent = charging) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Tag(if (charging) stringResource(R.string.power_charging) else stringResource(R.string.power_discharging),
-                if (charging) Ink.Lime else Ink.Sky)
-        }
-        val watts = if (charging && s.usbPowerUw > 0) s.usbPowerUw else abs(s.battPowerUw)
-        BigNumber(fmt("%.1f", watts / 1e6), "W", if (charging) Ink.Lime else Ink.Text)
+        Row(verticalAlignment = Alignment.CenterVertically) { ChargeStateTag(s) }
+        BigNumber(fmt("%.1f", powerWatts(s)), "W", if (s.isCharging) Ink.Lime else Ink.Text)
         Hint(stringResource(if (charging) R.string.power_hint_charging else R.string.power_hint_battery))
         if (!s.powerSupported) NotInBuild(stringResource(R.string.missing_power))
         if (charging) {
             Reading(stringResource(R.string.power_input),
                 if (s.usbCurrentUa > 0) fmt("%.2f V · %.2f A", s.usbVoltageUv / 1e6, s.usbCurrentUa / 1e6)
                 else fmt("%.2f V", s.usbVoltageUv / 1e6))
-            if (s.usbType.isNotEmpty()) Reading(stringResource(R.string.power_charger), s.usbType)
+            Reading(stringResource(R.string.power_charger), chargerName(s.usbType))
         }
         Reading(stringResource(R.string.power_battery),
             fmt("%.2f V · %d mA", s.battVoltageUv / 1e6, abs(s.battCurrentUa) / 1000))

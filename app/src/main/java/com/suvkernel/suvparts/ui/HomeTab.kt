@@ -29,7 +29,6 @@ import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import kotlin.math.abs
 
 private const val KB_PER_GB = 1048576.0
 private const val BYTES_PER_GB = 1073741824.0
@@ -85,10 +84,8 @@ private fun HeroPanel(s: Snapshot, onOpen: () -> Unit) {
             }
             Spacer(Modifier.width(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Tag(if (s.usbOnline) stringResource(R.string.power_charging)
-                    else stringResource(R.string.power_discharging), if (s.usbOnline) Ink.Lime else Ink.Sky)
-                val w = if (s.usbOnline && s.usbPowerUw > 0) s.usbPowerUw else abs(s.battPowerUw)
-                BigNumber(fmt("%.1f", w / 1e6), "W")
+                ChargeStateTag(s)
+                BigNumber(fmt("%.1f", powerWatts(s)), "W", if (s.isCharging) Ink.Lime else Ink.Text)
                 Text(fmt("%.1f °C battery", s.battTempDeciC / 10.0), fontFamily = Mono, fontSize = 13.sp,
                     color = if (s.battTempDeciC >= HOT_BATTERY_DECI_C) Ink.Amber else Ink.Muted)
                 if (s.boardTempMilliC != 0) {
@@ -97,6 +94,7 @@ private fun HeroPanel(s: Snapshot, onOpen: () -> Unit) {
                 }
             }
         }
+        ChargingFacts(s)
     }
 }
 
