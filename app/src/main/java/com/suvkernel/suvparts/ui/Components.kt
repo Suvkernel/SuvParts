@@ -173,11 +173,20 @@ private fun ExplainLine(label: String, text: String) {
 }
 
 /** Label on the left, value on the right in mono */
+/** Most of a row a label or a value may take when both are long; values get more */
+private const val READING_LABEL_WEIGHT = 1f
+private const val READING_VALUE_WEIGHT = 1.6f
+
 @Composable
 fun Reading(label: String, value: String, valueColor: Color = Ink.Text) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.weight(1f))
-        Text(value, fontFamily = Mono, fontSize = 14.sp, color = valueColor, textAlign = TextAlign.End)
+    // Both sides take only the room they need; a long value wraps on its own side instead of
+    // squeezing the label into a narrow column
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted,
+            modifier = Modifier.weight(READING_LABEL_WEIGHT, fill = false))
+        Text(value, fontFamily = Mono, fontSize = 14.sp, color = valueColor, textAlign = TextAlign.End,
+            modifier = Modifier.padding(start = 12.dp).weight(READING_VALUE_WEIGHT, fill = false))
     }
 }
 

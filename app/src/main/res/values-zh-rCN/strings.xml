@@ -18,7 +18,7 @@
     <string name="power_charging">正在充电</string>
     <string name="power_discharging">电池耗电</string>
     <string name="power_input">充电器输入</string>
-    <string name="power_charger">充电器类型</string>
+    <string name="power_charger">充电器</string>
     <string name="power_battery">电池</string>
     <string name="power_temp">温度</string>
     <string name="power_status">状态</string>
@@ -659,14 +659,14 @@
     <string name="missing_flash">手电筒亮度从 Suvkernel 4.7 开始提供。此构建没有该功能。请在“更新”页更新以获取。</string>
     <string name="power_full">已充满</string>
     <string name="power_paused">充电已暂停</string>
-    <string name="charger_pps">USB PD（PPS）快充</string>
-    <string name="charger_pd">USB PD 快充</string>
+    <string name="charger_pps">USB PD PPS</string>
+    <string name="charger_pd">USB PD</string>
     <string name="charger_wall">墙插充电器</string>
     <string name="charger_pc_fast">电脑 USB（快速）</string>
     <string name="charger_pc">电脑 USB</string>
     <string name="charger_usb_c">USB-C 充电器</string>
     <string name="charger_other">充电器</string>
-    <string name="charge_input_limit">充电器上限</string>
+    <string name="charge_input_limit">充电器输出</string>
     <string name="charge_into_battery">进入电池</string>
     <string name="charge_mode">模式</string>
     <string name="charge_mode_fast">快充</string>

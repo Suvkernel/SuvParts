@@ -38,11 +38,13 @@ fun powerWatts(s: Snapshot): Double = if (s.usbOnline) s.chargeWatts else abs(s.
 @Composable
 fun ChargingFacts(s: Snapshot) {
     if (!s.usbOnline) return
-    Reading(stringResource(R.string.power_charger), if (s.usbVoltageUv > 0)
-        fmt("%s · %.1f V", chargerName(s.usbType), s.usbVoltageUv / 1e6) else chargerName(s.usbType))
-    if (s.usbInputLimitUa > 0) {
-        Reading(stringResource(R.string.charge_input_limit), fmt("%.1f A", s.usbInputLimitUa / 1e6))
-    }
+    Reading(stringResource(R.string.power_charger), chargerName(s.usbType))
+    // What the charger is giving: its voltage and the most current the phone will draw from it
+    val output = listOfNotNull(
+        fmt("%.1f V", s.usbVoltageUv / 1e6).takeIf { s.usbVoltageUv > 0 },
+        fmt("≤%.1f A", s.usbInputLimitUa / 1e6).takeIf { s.usbInputLimitUa > 0 },
+    )
+    if (output.isNotEmpty()) Reading(stringResource(R.string.charge_input_limit), output.joinToString(" · "))
     Reading(stringResource(R.string.charge_into_battery),
         fmt("%.2f A · %.2f V", abs(s.battCurrentUa) / 1e6, s.battVoltageUv / 1e6))
     chargeModeText(s.chargeType)?.let { Reading(stringResource(R.string.charge_mode), it) }
