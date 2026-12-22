@@ -42,11 +42,23 @@ that opens three short notes: what it does, when to change it, and the default.
   - one-tap profiles: Battery, Balanced, Gaming
   - CPU governor, min and max frequency for each cluster (little, big, prime)
   - GPU min and max frequency
-  - energy-aware scheduling, and BORE on the 7.3 kernel
+  - energy-aware scheduling, a power save mode for the scheduler, and BORE on
+    the 7.3 kernel
   - swappiness, swap read size, multi-gen LRU, huge pages, VFS cache pressure,
     dirty ratio
   - I/O scheduler and read-ahead for all UFS LUNs
   - TCP congestion control
+  - **More settings**: load tracking speed, head start for the app on screen,
+    storage-wait boost, timer migration, BORE burst allowance; memory kept
+    free, background reclaim, compaction, write-back start, thrashing
+    protection; ECN, TCP Fast Open, slow start after idle, send queue limit;
+    storage statistics and request affinity; GPU idle delay. Each says what it
+    does, and a value that can cost battery, heat, smoothness or background
+    apps asks first. Only the settings the running kernel has are shown.
+  - **Keep my settings** (on by default): if another kernel app such as
+    Franco Kernel Manager changes a setting saved in SuvParts, SuvParts puts
+    it back a few minutes after boot and then every 15 minutes. Only settings
+    saved in SuvParts are touched, and a per-app profile in use is left alone.
   - **Kernel files**: Suvkernel's own files grouped by topic (processor,
     graphics, memory, storage, network, battery), and a browser for any folder
     of /sys and /proc/sys with a preview of every file, jump-to places and
@@ -56,10 +68,11 @@ that opens three short notes: what it does, when to change it, and the default.
   - **Card details**: every Home card (kernel, battery, processor, heat,
     sleep, memory) opens a full screen of live kernel values, searchable and
     copyable.
-  - **Battery monitor**: a notification with live current, power and
-    temperature, and screen-on / screen-off drain, deep sleep and awake time
-    since unplug, from the fuel gauge's 1 mAh counter. Refreshes only while the
-    screen is on. Pick which values it shows.
+  - **Battery monitor**: a notification with live level, current, power and
+    temperature, and below it one plain line each for screen on, screen off,
+    deep sleep, since unplugged, how long the battery lasts, and mAh left,
+    from the fuel gauge's 1 mAh counter. Refreshes only while the screen is
+    on. Pick which values it shows.
   - **Kernel default profile**: puts back the processor and graphics values the
     kernel booted with (recorded at boot) and stops setting them.
   - **Smart charging**: pause charging while the battery is hot, and hold at the
@@ -78,13 +91,14 @@ that opens three short notes: what it does, when to change it, and the default.
     back when you leave the app.
   - **Kernel log** (live, updated every second; scroll up to pause following, or tap LIVE to pause): the last 400 lines of `dmesg`, with a filter. Errors are
     red and warnings amber.
-- **Update**: kernel OTA from this org's releases, for the kernel line that is
-  running: [6.18](https://github.com/Suvkernel/redwood-6.18-kernel/releases) or
-  [7.3](https://github.com/Suvkernel/redwood-7.3-kernel/releases). A 6.18 build
-  is never offered on 7.3, or the other way round.
+- **Update**: kernel OTA from this org's
+  [7.3 releases](https://github.com/Suvkernel/redwood-7.3-kernel/releases).
+  A phone on the older 6.18 kernel is offered the latest 7.3 build as its
+  update, with a note that it moves to the 7.3 line; a 7.3 phone is never
+  offered 6.18.
   Downloads the zip, checks its SHA-256, and flashes it with the zip's own
-  AnyKernel3 installer. It offers only newer builds, or the same one again,
-  never an older one. The running kernel (boot and dtbo of the active slot) is
+  AnyKernel3 installer. On the same line it offers only newer builds, or the
+  same one again, never an older one. The running kernel (boot and dtbo of the active slot) is
   backed up first, with SHA-256, to `/data/adb/suvparts/backup`; Restore puts
   it back. The last releases' notes are listed under "What changed".
 

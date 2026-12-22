@@ -105,6 +105,8 @@ data class Tuning(
     val schedstats: Boolean? = null,
     /** Null when the kernel has no BORE (every 6.18 build) */
     val bore: Boolean? = null,
+    /** Values of the More settings files ([Knobs]) this kernel has, by path */
+    val extra: Map<String, String> = emptyMap(),
     /** Null when the kernel has no such teo knob */
     val teoScreenOffTick: Boolean? = null,
     val pageCluster: Int = 0,

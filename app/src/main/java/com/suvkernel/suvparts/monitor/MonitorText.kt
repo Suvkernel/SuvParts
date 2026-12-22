@@ -50,13 +50,13 @@ object MonitorText {
         val watts = abs(g.currentUa) / 1e6 * g.voltageUv / 1e6
         val volts = g.voltageUv / 1e6
         val top = buildList {
-            if (Item.Level in shown) add(f("%.2f%%", g.level))
+            if (Item.Level in shown) add(f("%.1f%%", g.level))
             if (Item.Current in shown) add(f("%d mA", ma))
             if (Item.Power in shown) add(f("%.2f W", watts))
             if (Item.Temp in shown) add(f("%.1f °C", g.tempDeciC / DECI))
-            if (Item.Voltage in shown) add(f("%.3f V", volts))
+            if (Item.Voltage in shown) add(f("%.2f V", volts))
         }.joinToString(" · ")
-        val capacity = c.getString(R.string.monitor_line_now, volts, g.remainingUah / UAH_PER_MAH, fullUah / UAH_PER_MAH)
+        val capacity = c.getString(R.string.monitor_line_now, g.remainingUah / UAH_PER_MAH, fullUah / UAH_PER_MAH)
         if (plugged) {
             val text = if (chargeLeftMs > 0) c.getString(R.string.monitor_full_in, span(chargeLeftMs))
                 else c.getString(R.string.monitor_charging_text)
@@ -71,15 +71,12 @@ object MonitorText {
             if (Item.ScreenOff in shown) add(c.getString(R.string.monitor_rate_off, offRate))
             if (Item.Sleep in shown) add(c.getString(R.string.monitor_rate_sleep, off.sleepShare * PERCENT))
         }.joinToString(" · ")
+        // One plain fact per line, the label first, so it reads at a glance
         val big = buildList {
-            if (Item.ScreenOn in shown) add(c.getString(R.string.monitor_line_on, span(on.ms), pct(on.used(fullUah)),
-                on.uah / UAH_PER_MAH, onRate, on.avgMa))
-            if (Item.ScreenOff in shown) add(c.getString(R.string.monitor_line_off, span(off.ms), pct(off.used(fullUah)),
-                off.uah / UAH_PER_MAH, offRate, off.avgMa))
-            if (Item.Sleep in shown) add(c.getString(R.string.monitor_line_sleep, span(off.sleepMs), off.sleepShare * PERCENT,
-                span(off.awakeMs), if (off.ms > 0) off.awakeMs * PERCENT / off.ms else 0f))
-            if (Item.Total in shown) add(c.getString(R.string.monitor_line_total, span(t.sinceMs), pct(all.used(fullUah)),
-                all.uah / UAH_PER_MAH, span(all.awakeMs)))
+            if (Item.ScreenOn in shown) add(c.getString(R.string.monitor_line_on, span(on.ms), pct(on.used(fullUah)), onRate))
+            if (Item.ScreenOff in shown) add(c.getString(R.string.monitor_line_off, span(off.ms), pct(off.used(fullUah)), offRate))
+            if (Item.Sleep in shown && off.ms > 0) add(c.getString(R.string.monitor_line_sleep, off.sleepShare * PERCENT))
+            if (Item.Total in shown) add(c.getString(R.string.monitor_line_total, span(t.sinceMs), pct(all.used(fullUah))))
             if (Item.Left in shown) add(c.getString(R.string.monitor_line_left, left(g.level, onRate), left(g.level, offRate)))
             if (Item.Capacity in shown) add(capacity)
         }.joinToString("\n")

@@ -79,6 +79,9 @@ private fun UpdatePanel(vm: MainViewModel) {
                     else -> stringResource(R.string.ota_tag_current)
                 }, if (o.newer) Ink.Lime else Ink.Sky)
                 Text(o.release.title, fontSize = 18.sp)
+                if (o.release.crossLine) {
+                    Hint(stringResource(R.string.ota_cross_line, o.release.from?.label.orEmpty(), o.release.to?.label.orEmpty()), Ink.Text)
+                }
                 Reading(stringResource(R.string.ota_size), fmt("%.1f MB", o.release.zipBytes / BYTES_PER_MB))
                 if (o.newer) {
                     ActionButton(stringResource(R.string.ota_download, o.release.build)) { vm.downloadOta(o.release) }
@@ -323,8 +326,8 @@ private fun ChangelogPanel(vm: MainViewModel) {
 @Composable
 private fun ChangelogEntry(e: KernelOta.Entry, installed: Int?) {
     var open by rememberSaveable(e.pageUrl) { mutableStateOf(false) }
-    val running = e.build != null && e.build == installed
-    val newer = e.build != null && installed != null && e.build > installed
+    val running = !e.crossLine && e.build != null && e.build == installed
+    val newer = e.crossLine || e.build != null && installed != null && e.build > installed
     Panel(accent = running || newer) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             e.build?.let { Tag("#$it", Ink.Text) }

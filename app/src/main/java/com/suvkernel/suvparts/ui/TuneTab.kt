@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.suvkernel.suvparts.R
 import com.suvkernel.suvparts.data.KernelRepo
 import com.suvkernel.suvparts.data.KernelRepo.Profile
+import com.suvkernel.suvparts.data.Knobs
 import com.suvkernel.suvparts.data.Nodes
 import com.suvkernel.suvparts.data.Tuning
 
@@ -92,6 +93,11 @@ private fun tuningRisk(values: Map<String, String>, t: Tuning): Int? {
             Nodes.THP -> if (value == "always" && t.thp != "always") return R.string.risk_thp
             Nodes.TEO_SCREEN_OFF_TICK -> if (value == "N" && t.teoScreenOffTick == true) return R.string.risk_idle
         }
+        // More settings: ask only when moving into a risky value, not between two risky ones
+        Knobs.of(path)?.let { k ->
+            val risk = k.risk(value)
+            if (risk != null && k.risk(t.extra[k.paths.first()].orEmpty()) == null) return risk
+        }
     }
     return null
 }
@@ -144,6 +150,10 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
             }
         }
         Panel(stringResource(R.string.sched_eas), explain(R.string.ex_eas, default = R.string.ex_eas_default)) {
+            val powerSaveDone = stringResource(R.string.msg_power_save_on)
+            SwitchRow(stringResource(R.string.power_save), stringResource(R.string.power_save_hint), Knobs.powerSaveOn(t)) { on ->
+                if (on) vm.apply(Knobs.powerSave(t), powerSaveDone) else vm.powerSaveOff()
+            }
             SwitchRow(stringResource(R.string.sched_eas_switch), null, t.energyAware) {
                 apply(KernelRepo.energyAware(it))
             }
@@ -185,7 +195,11 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
             }
         }
 
-        SectionLabel(5, stringResource(R.string.sec_tools))
+        SectionLabel(5, stringResource(R.string.sec_more))
+        Hint(stringResource(R.string.adv_hint))
+        KnobPanels(t, apply)
+
+        SectionLabel(6, stringResource(R.string.sec_tools))
         ToolRow(stringResource(R.string.apps_title), stringResource(R.string.apps_hint)) { open(Tool.Apps) }
         ToolRow(stringResource(R.string.nodes_title), stringResource(R.string.nodes_hint)) { open(Tool.Files) }
         ToolRow(stringResource(R.string.mod_title), stringResource(R.string.mod_hint)) { open(Tool.Modules) }
@@ -195,6 +209,7 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
             Hint(pluralStringResource(R.plurals.saved_hint, saved, saved))
             ActionButton(stringResource(R.string.saved_clear), primary = false, onClick = vm::clearSaved)
         }
+        KeepSettingsPanel(vm)
         val safety by vm.bootSafety.collectAsStateWithLifecycle()
         Panel(stringResource(R.string.safety_switch_title), explain(R.string.ex_safety, R.string.ex_safety_when, R.string.ex_safety_default)) {
             SwitchRow(stringResource(R.string.safety_switch),
@@ -338,6 +353,47 @@ internal fun ToolRow(title: String, hint: String, onClick: () -> Unit) {
             Hint(hint)
         }
         Text("→", fontFamily = Mono, color = Ink.Lime, fontSize = 20.sp)
+    }
+}
+
+/** Puts saved settings back when FKM or another kernel app changes them */
+@Composable
+private fun KeepSettingsPanel(vm: MainViewModel) {
+    val on by vm.keepSettings.collectAsStateWithLifecycle()
+    val last by vm.guardLast.collectAsStateWithLifecycle()
+    Panel(stringResource(R.string.guard_title), explain(R.string.ex_guard, R.string.ex_guard_when, R.string.ex_guard_default),
+        accent = on && vm.otherManagers.isNotEmpty()) {
+        SwitchRow(stringResource(R.string.guard_switch), stringResource(R.string.guard_switch_hint), on, onChange = vm::setKeepSettings)
+        if (vm.otherManagers.isNotEmpty()) {
+            Hint(stringResource(R.string.guard_found, vm.otherManagers.joinToString()), Ink.Amber)
+        }
+        val (at, count) = last
+        if (at > 0) {
+            Reading(stringResource(R.string.guard_last),
+                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                    .format(java.util.Date(at)) + " · $count")
+        }
+        if (on) ActionButton(stringResource(R.string.guard_check), primary = false) { vm.guardNow() }
+    }
+}
+
+/** The More settings this kernel has, a panel per group */
+@Composable
+private fun KnobPanels(t: Tuning, apply: (Map<String, String>) -> Unit) {
+    Knobs.Group.entries.forEach { g ->
+        val knobs = Knobs.ALL.filter { it.group == g && t.extra[it.paths.first()] != null }
+        if (knobs.isEmpty()) return@forEach
+        Panel(stringResource(g.title)) {
+            knobs.forEach { k ->
+                val now = t.extra[k.paths.first()].orEmpty()
+                val current = k.options.firstOrNull { Knobs.same(it.value, now) } ?: Knobs.Option(now)
+                val choices = (k.options + current).distinct()
+                val labels = choices.associateWith { if (it.res != 0) stringResource(it.res) else it.text }
+                Text(stringResource(k.title), style = MaterialTheme.typography.bodyLarge)
+                Hint(stringResource(k.hint))
+                Chips(choices, current, { labels[it] ?: it.text }) { o -> apply(k.paths.associateWith { o.value }) }
+            }
+        }
     }
 }
 

@@ -9,6 +9,7 @@ import com.suvkernel.suvparts.data.ChargeLog
 import com.suvkernel.suvparts.data.SmartCharge
 import com.suvkernel.suvparts.data.Detect
 import com.suvkernel.suvparts.data.SavedSettings
+import com.suvkernel.suvparts.data.SettingsGuard
 import com.suvkernel.suvparts.data.Prefs
 import com.suvkernel.suvparts.jobs.BackgroundJobs
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +51,8 @@ class BootReceiver : BroadcastReceiver() {
                 }
                 val took = SavedSettings.apply(prefs)
                 Log.i(TAG, "Applied saved settings ($took kernel files)")
+                // Other kernel apps apply theirs after boot too; check again once they have
+                if (prefs.keepSettings) SettingsGuard.scheduleAfterBoot(context)
             } finally {
                 pending.finish()
             }

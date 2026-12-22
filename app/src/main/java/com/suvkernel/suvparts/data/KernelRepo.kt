@@ -95,7 +95,7 @@ object KernelRepo {
         Nodes.DEFAULT_QDISC, Nodes.SCHEDSTATS, Nodes.SCHED_BORE,
         Nodes.TEO_SCREEN_OFF_TICK,
         Nodes.ZRAM_ALGO, Nodes.ZRAM_SIZE, Nodes.PAGE_CLUSTER, Nodes.THP,
-    )
+    ) + Knobs.PATHS
 
     suspend fun tuning(): Tuning? {
         val v = SysFs.readMany(tuningFiles)
@@ -136,6 +136,7 @@ object KernelRepo {
             qdisc = s(Nodes.DEFAULT_QDISC),
             schedstats = v[Nodes.SCHEDSTATS]?.let { it.trim() == "1" },
             bore = v[Nodes.SCHED_BORE]?.let { it.trim() == "1" },
+            extra = Knobs.PATHS.mapNotNull { p -> v[p]?.trim()?.takeIf { it.isNotEmpty() }?.let { p to it } }.toMap(),
             teoScreenOffTick = v[Nodes.TEO_SCREEN_OFF_TICK]?.let { it.trim() == "Y" },
             pageCluster = i(Nodes.PAGE_CLUSTER),
             thp = SysFs.selected(v[Nodes.THP]),

@@ -14,6 +14,7 @@ import android.content.Intent
 import android.util.Log
 import com.suvkernel.suvparts.R
 import com.suvkernel.suvparts.data.Prefs
+import com.suvkernel.suvparts.data.SettingsGuard
 import com.suvkernel.suvparts.data.ZramWriteback
 import com.suvkernel.suvparts.ota.AppOta
 import com.suvkernel.suvparts.ota.KernelOta
@@ -41,6 +42,7 @@ class BackgroundJobs : JobService() {
                 when (params.jobId) {
                     JOB_UPDATES -> if (prefs.updateAlerts) checkUpdates(this@BackgroundJobs, prefs)
                     JOB_WRITEBACK -> if (prefs.zramWriteback) writeback(prefs)
+                    JOB_GUARD -> SettingsGuard.run(prefs)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Job ${params.jobId} failed: ${e.message}")
@@ -69,6 +71,9 @@ class BackgroundJobs : JobService() {
         private const val TAG = "SuvParts"
         const val JOB_UPDATES = 1
         const val JOB_WRITEBACK = 2
+        const val JOB_GUARD = 3
+        /** The shortest period Android allows; each run only reads the saved files */
+        private val GUARD_PERIOD_MS = TimeUnit.MINUTES.toMillis(15)
         private const val CHANNEL = "updates"
         private const val NOTE_KERNEL = 10
         private const val NOTE_APP = 11
@@ -97,6 +102,9 @@ class BackgroundJobs : JobService() {
                 setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 setRequiresBatteryNotLow(true)
             }
+            keep(JOB_GUARD, prefs.keepSettings) {
+                setPeriodic(GUARD_PERIOD_MS)
+            }
             keep(JOB_WRITEBACK, prefs.zramWriteback) {
                 setPeriodic(WRITEBACK_PERIOD_MS)
                 // On the charger and unused, so the writes cost no battery and nobody waits on them
@@ -113,7 +121,7 @@ class BackgroundJobs : JobService() {
         suspend fun checkUpdates(context: Context, prefs: Prefs) {
             runCatching { KernelOta.latest() }.getOrNull()?.let { r ->
                 val running = runningBuild()
-                if (running != null && r.build > running && r.build != prefs.alertedKernel) {
+                if ((r.crossLine || running != null && r.build > running) && r.build != prefs.alertedKernel) {
                     notify(context, NOTE_KERNEL, context.getString(R.string.alert_kernel_title, r.build), r.title)
                     prefs.alertedKernel = r.build
                 }

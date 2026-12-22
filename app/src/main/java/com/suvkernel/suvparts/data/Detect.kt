@@ -10,10 +10,16 @@ import com.suvkernel.suvparts.root.RootShell
 object Detect {
     private const val KERNEL_TAG = "Suvkernel"
 
-    /** The kernel lines Suvkernel for redwood is built on, each with its own release repo */
-    enum class Line(val prefix: String, val repo: String) {
-        V6_18("6.18.", "redwood-6.18-kernel"),
-        V7_3("7.3.", "redwood-7.3-kernel"),
+    /**
+     * The kernel lines Suvkernel for redwood is built on, each with its own
+     * release repo. [next] is the line whose releases a phone on this line is
+     * offered: 6.18 is no longer built, so its users move on to 7.3.
+     */
+    enum class Line(val prefix: String, val repo: String, val label: String) {
+        V7_3("7.3.", "redwood-7.3-kernel", "7.3"),
+        V6_18("6.18.", "redwood-6.18-kernel", "6.18");
+
+        val next: Line get() = if (this == V6_18) V7_3 else this
     }
 
     /**

@@ -40,6 +40,8 @@ import com.suvkernel.suvparts.data.Snapshot
 import com.suvkernel.suvparts.data.SysFs
 import com.suvkernel.suvparts.data.Tuning
 import com.suvkernel.suvparts.ota.KernelOta
+import com.suvkernel.suvparts.data.Knobs
+import com.suvkernel.suvparts.data.SettingsGuard
 import com.suvkernel.suvparts.ota.AppOta
 import com.suvkernel.suvparts.jobs.BackgroundJobs
 import com.suvkernel.suvparts.data.RefreshRate
@@ -66,9 +68,9 @@ sealed interface OtaState {
     data class Failed(val message: String) : OtaState
     /** [installed] is the running build, null when it could not be read */
     data class Found(val release: KernelOta.Release, val installed: Int?) : OtaState {
-        val newer get() = installed == null || release.build > installed
+        val newer get() = release.crossLine || installed == null || release.build > installed
         /** The phone runs a test build past the latest release: flashing it would go back */
-        val older get() = installed != null && release.build < installed
+        val older get() = !release.crossLine && installed != null && release.build < installed
     }
     data class Downloading(val release: KernelOta.Release, val progress: Float) : OtaState
     data class Ready(val release: KernelOta.Release, val zip: File) : OtaState
@@ -245,6 +247,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ChargeLog.ensureRunning()
                 if (prefs.romChargingOff) SmartCharge.setRomCharging(true)
                 SmartCharge.apply(smartConfig())
+                BackgroundJobs.sync(getApplication())
+                if (prefs.keepSettings) guardNow(quiet = true)
             }
             if (prefs.batteryMonitor) BatteryMonitor.start(getApplication())
         }
@@ -478,6 +482,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Keep settings over other kernel apps ----
+
+    private val _keepSettings = MutableStateFlow(prefs.keepSettings)
+    val keepSettings: StateFlow<Boolean> = _keepSettings.asStateFlow()
+    /** Other kernel apps installed, by name */
+    val otherManagers: List<String> by lazy { SettingsGuard.otherManagers(getApplication()) }
+    private val _guardLast = MutableStateFlow(prefs.guardLastAt to prefs.guardLastCount)
+    val guardLast: StateFlow<Pair<Long, Int>> = _guardLast.asStateFlow()
+
+    fun setKeepSettings(on: Boolean) {
+        prefs.keepSettings = on
+        _keepSettings.value = on
+        BackgroundJobs.sync(getApplication())
+        if (on) guardNow(quiet = false)
+    }
+
+    /** Puts back saved settings another app changed; [quiet] says nothing when all were in place */
+    fun guardNow(quiet: Boolean = false) = launchThen(tuning = true) {
+        val back = SettingsGuard.run(prefs)
+        _guardLast.value = prefs.guardLastAt to prefs.guardLastCount
+        if (back.isNotEmpty()) {
+            _message.value = getApplication<Application>().resources
+                .getQuantityString(R.plurals.guard_put_back, back.size, back.size)
+        } else if (!quiet) {
+            _message.value = str(R.string.guard_all_in_place)
+        }
+    }
+
     private val _bootSafety = MutableStateFlow(prefs.bootSafety)
     val bootSafety: StateFlow<Boolean> = _bootSafety.asStateFlow()
 
@@ -660,6 +692,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.saveNodes(ok)
         savedChanged()
         _message.value = if (ok.isEmpty()) str(R.string.msg_kernel_refused) else done
+    }
+
+    /** Puts back the values power save replaced, and stops setting them at boot */
+    fun powerSaveOff() {
+        val t = _tuning.value ?: return
+        val paths = Knobs.powerSave(t).keys
+        val defaults = prefs.bootDefaults
+        val values = paths.mapNotNull { p -> defaults[p]?.let { p to it } }.toMap()
+        launchThen(tuning = true) {
+            repeat(DEFAULT_PASSES) { KernelRepo.writeAll(values) }
+            paths.forEach { prefs.forgetNode(it) }
+            savedChanged()
+            _message.value = str(R.string.msg_power_save_off)
+        }
     }
 
     /** Puts the kernel's own values back now, then forgets the saved settings */

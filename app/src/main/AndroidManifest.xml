@@ -24,6 +24,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <!-- Other kernel apps that write the same files, named on the Tuning tab -->
+        <package android:name="com.franco.kernel" />
+        <package android:name="com.smartpack.kernelmanager" />
+        <package android:name="com.smartpack.kernelmanager.pro" />
+        <package android:name="com.grarak.kerneladiutor" />
+        <package android:name="flar2.exkernelmanager" />
     </queries>
 
     <application
@@ -52,6 +58,11 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".data.SettingsGuard$Receiver"
+            android:directBootAware="true"
+            android:exported="false" />
 
         <receiver
             android:name=".boot.BootSafety$StableReceiver"

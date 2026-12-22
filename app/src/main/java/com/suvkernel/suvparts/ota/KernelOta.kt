@@ -12,8 +12,12 @@ import java.io.File
 
 /** Finds, downloads and flashes Suvkernel releases from GitHub */
 object KernelOta {
-    /** Releases of the running kernel's line only: a 6.18 build is never offered to 7.3, or back */
-    private suspend fun repoApi() = GitHub.repoApi(Detect.line().repo)
+    /**
+     * Releases of the line the running kernel moves on to: 7.3 stays on 7.3,
+     * and 6.18, which is no longer built, is offered 7.3. A 7.3 phone is never
+     * offered 6.18.
+     */
+    private suspend fun target(): Pair<Detect.Line, Detect.Line> = Detect.line().let { it to it.next }
     /** How many past releases the changelog shows */
     private const val HISTORY_COUNT = 8
     /** Where root unpacks the zip; app storage is not reachable by every flasher step */
@@ -32,20 +36,34 @@ object KernelOta {
         val zipBytes: Long,
         val sha256Url: String?,
         val pageUrl: String,
-    )
+        /** The release is on another kernel line than the running one (6.18 to 7.3) */
+        val from: Detect.Line? = null,
+        val to: Detect.Line? = null,
+    ) {
+        /** Build numbers of two lines can't be compared: moving to the newer line is always an update */
+        val crossLine get() = from != null && to != null && from != to
+    }
 
     /** Build number out of an asset name like Suvkernel-4.9-7.3.5-redwood-b83-2026….zip */
     private fun buildOf(name: String) = Regex("-b(\\d+)-").find(name)?.groupValues?.get(1)?.toIntOrNull()
 
     suspend fun latest(): Release = withContext(Dispatchers.IO) {
-        parse(GitHub.json("${repoApi()}/releases/latest")) ?: error("The latest release has no kernel zip")
+        val (from, to) = target()
+        (parse(GitHub.json("${GitHub.repoApi(to.repo)}/releases/latest")) ?: error("The latest release has no kernel zip"))
+            .copy(from = from, to = to)
     }
 
-    /** A past release for the changelog; [build] is null when its zip has no build number */
-    data class Entry(val build: Int?, val title: String, val notes: String, val publishedAt: String, val pageUrl: String)
+    /**
+     * A past release for the changelog; [build] is null when its zip has no
+     * build number. [crossLine] is set for releases of the line a 6.18 phone
+     * would move to, all of which are newer than what it runs.
+     */
+    data class Entry(val build: Int?, val title: String, val notes: String, val publishedAt: String, val pageUrl: String,
+                     val crossLine: Boolean = false)
 
     suspend fun history(): List<Entry> = withContext(Dispatchers.IO) {
-        val arr = JSONArray(GitHub.get("${repoApi()}/releases?per_page=$HISTORY_COUNT").decodeToString())
+        val (from, to) = target()
+        val arr = JSONArray(GitHub.get("${GitHub.repoApi(to.repo)}/releases?per_page=$HISTORY_COUNT").decodeToString())
         (0 until arr.length()).map { i ->
             val json = arr.getJSONObject(i)
             val assets = json.getJSONArray("assets")
@@ -57,6 +75,7 @@ object KernelOta {
                 notes = json.optString("body"),
                 publishedAt = json.optString("published_at").take(DATE_CHARS),
                 pageUrl = json.optString("html_url"),
+                crossLine = from != to,
             )
         }
     }

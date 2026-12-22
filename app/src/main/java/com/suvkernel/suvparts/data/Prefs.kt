@@ -150,6 +150,19 @@ class Prefs(context: Context) {
             prefs.edit().putStringSet(KEY_BOOT_MODULES, value.map { (k, v) -> "$k$RESTORE_SEP$v" }.toSet()).commit()
         }
 
+    /** Put saved settings back when another kernel app (FKM and the like) changes them */
+    var keepSettings: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_SETTINGS, true)
+        set(value) { prefs.edit().putBoolean(KEY_KEEP_SETTINGS, value).commit() }
+
+    /** When saved settings were last put back, and how many */
+    var guardLastAt: Long
+        get() = prefs.getLong(KEY_GUARD_AT, 0)
+        set(value) { prefs.edit().putLong(KEY_GUARD_AT, value).commit() }
+    var guardLastCount: Int
+        get() = prefs.getInt(KEY_GUARD_COUNT, 0)
+        set(value) { prefs.edit().putInt(KEY_GUARD_COUNT, value).commit() }
+
     /** Daily check for new Suvkernel and SuvParts releases, with a notification */
     var updateAlerts: Boolean
         get() = prefs.getBoolean(KEY_UPDATE_ALERTS, true)
@@ -300,7 +313,11 @@ class Prefs(context: Context) {
         val NOT_BACKED_UP = setOf(
             KEY_APPLIED_BOOT, KEY_UNSTABLE, KEY_TRIPPED, KEY_BOOT_DEFAULTS, KEY_RESTORE,
             KEY_ALERTED_KERNEL, KEY_ALERTED_APP, KEY_WRITEBACK_AT, KEY_WRITEBACK_LAST_MB, KEY_FULL_UAH,
+            KEY_GUARD_AT, KEY_GUARD_COUNT,
         )
+        const val KEY_KEEP_SETTINGS = "keep_settings"
+        const val KEY_GUARD_AT = "guard_at"
+        const val KEY_GUARD_COUNT = "guard_count"
         const val KEY_UPDATE_ALERTS = "update_alerts"
         const val KEY_ALERTED_KERNEL = "alerted_kernel"
         const val KEY_ALERTED_APP = "alerted_app"
