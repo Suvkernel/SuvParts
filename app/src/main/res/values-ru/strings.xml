@@ -702,4 +702,7 @@
     <string name="charge_mode_trickle">Капельный</string>
     <string name="charge_mode_standard">Обычный</string>
     <string name="charge_full_in">До полной</string>
+    <string name="sched_bore">Планирование с учётом всплесков (BORE)</string>
+    <string name="sched_bore_hint">Даёт преимущество задачам, которые работают короткими всплесками (касания, интерфейс), перед долгими тяжёлыми</string>
+    <string name="risk_bore">Без BORE приложение на экране может чаще подтормаживать, пока в фоне работает что-то тяжёлое.</string>
 </resources>

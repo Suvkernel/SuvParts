@@ -855,7 +855,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         add(Nodes.SWAPPINESS); add(Nodes.VFS_CACHE_PRESSURE); add(Nodes.DIRTY_RATIO); add(Nodes.MGLRU)
         add(Nodes.ZRAM_ALGO); add(Nodes.ZRAM_RECOMP); add(Nodes.ZRAM_SIZE)
         add(Nodes.ioScheduler(Nodes.BLOCK_DEVICES.first())); add(Nodes.readAhead(Nodes.BLOCK_DEVICES.first()))
-        add(Nodes.TCP_CONGESTION); add(Nodes.SCHED_ENERGY_AWARE)
+        add(Nodes.TCP_CONGESTION); add(Nodes.SCHED_ENERGY_AWARE); add(Nodes.SCHED_BORE)
         add(Nodes.BATT_POWER); add(Nodes.USB_POWER); add(Nodes.BOARD_TEMP)
         addAll(prefs.savedNodes.keys)
     }.distinct()

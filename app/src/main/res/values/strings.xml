@@ -752,4 +752,7 @@
     <string name="charge_mode_trickle">Trickle</string>
     <string name="charge_mode_standard">Normal</string>
     <string name="charge_full_in">Full in</string>
+    <string name="sched_bore">Burst-aware scheduling (BORE)</string>
+    <string name="sched_bore_hint">Gives a quick lead to tasks that run in short bursts, like touch and UI, over long busy ones</string>
+    <string name="risk_bore">Without BORE, the app on screen can stutter more while something heavy runs in the background.</string>
 </resources>

@@ -103,6 +103,8 @@ data class Tuning(
     val qdisc: String = "",
     /** Null when the kernel was built without schedstats */
     val schedstats: Boolean? = null,
+    /** Null when the kernel has no BORE (every 6.18 build) */
+    val bore: Boolean? = null,
     /** Null when the kernel has no such teo knob */
     val teoScreenOffTick: Boolean? = null,
     val pageCluster: Int = 0,

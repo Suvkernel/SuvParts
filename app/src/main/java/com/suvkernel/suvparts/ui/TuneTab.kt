@@ -88,6 +88,7 @@ private fun tuningRisk(values: Map<String, String>, t: Tuning): Int? {
                 if (level != null && level < t.gpuMinLevel && level < t.gpuFreqsHz.lastIndex) return R.string.risk_gpu_min
             }
             Nodes.SCHED_ENERGY_AWARE -> if (value == "0") return R.string.risk_eas
+            Nodes.SCHED_BORE -> if (value == "0" && t.bore == true) return R.string.risk_bore
             Nodes.THP -> if (value == "always" && t.thp != "always") return R.string.risk_thp
             Nodes.TEO_SCREEN_OFF_TICK -> if (value == "N" && t.teoScreenOffTick == true) return R.string.risk_idle
         }
@@ -145,6 +146,11 @@ private fun TuneBody(vm: MainViewModel, open: (Tool) -> Unit) {
         Panel(stringResource(R.string.sched_eas), explain(R.string.ex_eas, default = R.string.ex_eas_default)) {
             SwitchRow(stringResource(R.string.sched_eas_switch), null, t.energyAware) {
                 apply(KernelRepo.energyAware(it))
+            }
+            t.bore?.let { on ->
+                SwitchRow(stringResource(R.string.sched_bore), stringResource(R.string.sched_bore_hint), on) {
+                    apply(KernelRepo.bore(it))
+                }
             }
             t.schedstats?.let { on ->
                 SwitchRow(stringResource(R.string.sched_stats), stringResource(R.string.sched_stats_hint), on) {

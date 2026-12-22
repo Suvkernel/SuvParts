@@ -108,6 +108,8 @@ object Nodes {
     const val WAKEUP_CLASS = "/sys/class/wakeup"
 
     const val SCHED_ENERGY_AWARE = "/proc/sys/kernel/sched_energy_aware"
+    /** BORE (Burst-Oriented Response Enhancer) on top of EEVDF; only the 7.3 kernel has it */
+    const val SCHED_BORE = "/proc/sys/kernel/sched_bore"
     /** Xiaomi thermal: the board temperature in millidegrees */
     const val BOARD_TEMP = "/sys/class/thermal/thermal_message/board_sensor_temp"
 

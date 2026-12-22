@@ -42,7 +42,7 @@ that opens three short notes: what it does, when to change it, and the default.
   - one-tap profiles: Battery, Balanced, Gaming
   - CPU governor, min and max frequency for each cluster (little, big, prime)
   - GPU min and max frequency
-  - energy-aware scheduling
+  - energy-aware scheduling, and BORE on the 7.3 kernel
   - swappiness, swap read size, multi-gen LRU, huge pages, VFS cache pressure,
     dirty ratio
   - I/O scheduler and read-ahead for all UFS LUNs
@@ -78,8 +78,10 @@ that opens three short notes: what it does, when to change it, and the default.
     back when you leave the app.
   - **Kernel log** (live, updated every second; scroll up to pause following, or tap LIVE to pause): the last 400 lines of `dmesg`, with a filter. Errors are
     red and warnings amber.
-- **Update**: kernel OTA from this org's
-  [releases](https://github.com/Suvkernel/redwood-6.18-kernel/releases).
+- **Update**: kernel OTA from this org's releases, for the kernel line that is
+  running: [6.18](https://github.com/Suvkernel/redwood-6.18-kernel/releases) or
+  [7.3](https://github.com/Suvkernel/redwood-7.3-kernel/releases). A 6.18 build
+  is never offered on 7.3, or the other way round.
   Downloads the zip, checks its SHA-256, and flashes it with the zip's own
   AnyKernel3 installer. It offers only newer builds, or the same one again,
   never an older one. The running kernel (boot and dtbo of the active slot) is

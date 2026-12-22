@@ -62,6 +62,7 @@ object InfoDetail {
             ev Scheduler Preemption "${'$'}(echo "${'$'}c" | grep -oE '^CONFIG_PREEMPT(_RT|_VOLUNTARY|_NONE|_LAZY)?=y' | head -1 | cut -d= -f1 | sed 's/CONFIG_//')${'$'}( [ "${'$'}(cf PREEMPT_DYNAMIC)" = y ] && echo ' (dynamic)')"
             ev Scheduler "Timer frequency" "${'$'}(cf HZ)" hz
             rv Scheduler "Energy aware" /proc/sys/kernel/sched_energy_aware bool
+            rv Scheduler "BORE" /proc/sys/kernel/sched_bore bool
             rv Scheduler "Idle governor" /sys/devices/system/cpu/cpuidle/current_governor
             rv Scheduler "Top app boost (uclamp min)" /dev/cpuctl/top-app/cpu.uclamp.min pct
             rv Scheduler "Statistics" /proc/sys/kernel/sched_schedstats bool

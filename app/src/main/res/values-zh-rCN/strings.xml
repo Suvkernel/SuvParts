@@ -674,4 +674,7 @@
     <string name="charge_mode_trickle">涓流</string>
     <string name="charge_mode_standard">标准</string>
     <string name="charge_full_in">充满还需</string>
+    <string name="sched_bore">突发感知调度（BORE）</string>
+    <string name="sched_bore_hint">让短时突发运行的任务（如触控和界面）优先于长时间繁忙的任务</string>
+    <string name="risk_bore">关闭 BORE 后，后台运行重负载时，前台应用可能更容易卡顿。</string>
 </resources>

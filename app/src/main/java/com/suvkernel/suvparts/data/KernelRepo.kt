@@ -92,7 +92,7 @@ object KernelRepo {
         Nodes.SWAPPINESS, Nodes.VFS_CACHE_PRESSURE, Nodes.DIRTY_RATIO, Nodes.MGLRU,
         Nodes.ioScheduler(Nodes.BLOCK_DEVICES.first()), Nodes.readAhead(Nodes.BLOCK_DEVICES.first()),
         Nodes.TCP_CONGESTION, Nodes.TCP_AVAILABLE, Nodes.SCHED_ENERGY_AWARE,
-        Nodes.DEFAULT_QDISC, Nodes.SCHEDSTATS,
+        Nodes.DEFAULT_QDISC, Nodes.SCHEDSTATS, Nodes.SCHED_BORE,
         Nodes.TEO_SCREEN_OFF_TICK,
         Nodes.ZRAM_ALGO, Nodes.ZRAM_SIZE, Nodes.PAGE_CLUSTER, Nodes.THP,
     )
@@ -135,6 +135,7 @@ object KernelRepo {
             energyAware = s(Nodes.SCHED_ENERGY_AWARE) == "1",
             qdisc = s(Nodes.DEFAULT_QDISC),
             schedstats = v[Nodes.SCHEDSTATS]?.let { it.trim() == "1" },
+            bore = v[Nodes.SCHED_BORE]?.let { it.trim() == "1" },
             teoScreenOffTick = v[Nodes.TEO_SCREEN_OFF_TICK]?.let { it.trim() == "Y" },
             pageCluster = i(Nodes.PAGE_CLUSTER),
             thp = SysFs.selected(v[Nodes.THP]),
@@ -181,6 +182,7 @@ object KernelRepo {
     fun tcp(algo: String) = mapOf(Nodes.TCP_CONGESTION to algo)
     fun qdisc(q: String) = mapOf(Nodes.DEFAULT_QDISC to q)
     fun schedstats(on: Boolean) = mapOf(Nodes.SCHEDSTATS to if (on) "1" else "0")
+    fun bore(on: Boolean) = mapOf(Nodes.SCHED_BORE to if (on) "1" else "0")
     /** Flashlight current in mA, or null on a kernel without the setting */
     suspend fun flashlightMa(): Int? = SysFs.readMany(listOf(Nodes.FLASHLIGHT_MA))[Nodes.FLASHLIGHT_MA]
         ?.trim()?.toIntOrNull()

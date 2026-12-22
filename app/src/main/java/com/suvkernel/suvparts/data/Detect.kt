@@ -10,8 +10,11 @@ import com.suvkernel.suvparts.root.RootShell
 object Detect {
     private const val KERNEL_TAG = "Suvkernel"
 
-    /** Suvkernel for redwood is only built on this kernel line */
-    private const val KERNEL_LINE = "6.18."
+    /** The kernel lines Suvkernel for redwood is built on, each with its own release repo */
+    enum class Line(val prefix: String, val repo: String) {
+        V6_18("6.18.", "redwood-6.18-kernel"),
+        V7_3("7.3.", "redwood-7.3-kernel"),
+    }
 
     /**
      * The kernel's own version, from the header of its built-in config
@@ -33,8 +36,17 @@ object Detect {
         val release = v[Nodes.OSRELEASE].orEmpty().trim()
         if (release.contains(KERNEL_TAG, ignoreCase = true)) return Result.Ok
         // The name may be spoofed to a stock one (SUSFS); then trust the real version instead
-        return if (realVersion().startsWith(KERNEL_LINE)) Result.Ok else Result.NotSuvkernel(release)
+        return if (lineOf(realVersion()) != null) Result.Ok else Result.NotSuvkernel(release)
     }
+
+    private fun lineOf(version: String) = Line.entries.firstOrNull { version.startsWith(it.prefix) }
+
+    /**
+     * The running kernel's line, so updates come from the matching repo. Read from
+     * the real version, as the name may be spoofed; 6.18 when it cannot be read,
+     * as that was the only line before 7.3.
+     */
+    suspend fun line(): Line = lineOf(realVersion()) ?: Line.V6_18
 
     private suspend fun realVersion(): String =
         RootShell.run(REAL_VERSION_CMD).out.firstOrNull().orEmpty().trim()

@@ -1,5 +1,6 @@
 package com.suvkernel.suvparts.ota
 
+import com.suvkernel.suvparts.data.Detect
 import com.suvkernel.suvparts.data.Nodes
 import com.suvkernel.suvparts.data.SysFs
 import com.suvkernel.suvparts.root.RootShell
@@ -11,8 +12,8 @@ import java.io.File
 
 /** Finds, downloads and flashes Suvkernel releases from GitHub */
 object KernelOta {
-    private val REPO_API = GitHub.repoApi("redwood-6.18-kernel")
-    private val LATEST_URL = "$REPO_API/releases/latest"
+    /** Releases of the running kernel's line only: a 6.18 build is never offered to 7.3, or back */
+    private suspend fun repoApi() = GitHub.repoApi(Detect.line().repo)
     /** How many past releases the changelog shows */
     private const val HISTORY_COUNT = 8
     /** Where root unpacks the zip; app storage is not reachable by every flasher step */
@@ -33,18 +34,18 @@ object KernelOta {
         val pageUrl: String,
     )
 
-    /** Build number out of an asset name like Suvkernel-4.5-6.18.67-redwood-b107-2026….zip */
+    /** Build number out of an asset name like Suvkernel-4.9-7.3.5-redwood-b83-2026….zip */
     private fun buildOf(name: String) = Regex("-b(\\d+)-").find(name)?.groupValues?.get(1)?.toIntOrNull()
 
     suspend fun latest(): Release = withContext(Dispatchers.IO) {
-        parse(GitHub.json(LATEST_URL)) ?: error("The latest release has no kernel zip")
+        parse(GitHub.json("${repoApi()}/releases/latest")) ?: error("The latest release has no kernel zip")
     }
 
     /** A past release for the changelog; [build] is null when its zip has no build number */
     data class Entry(val build: Int?, val title: String, val notes: String, val publishedAt: String, val pageUrl: String)
 
     suspend fun history(): List<Entry> = withContext(Dispatchers.IO) {
-        val arr = JSONArray(GitHub.get("$REPO_API/releases?per_page=$HISTORY_COUNT").decodeToString())
+        val arr = JSONArray(GitHub.get("${repoApi()}/releases?per_page=$HISTORY_COUNT").decodeToString())
         (0 until arr.length()).map { i ->
             val json = arr.getJSONObject(i)
             val assets = json.getJSONArray("assets")
