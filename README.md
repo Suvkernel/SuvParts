@@ -85,8 +85,14 @@ that opens three short notes: what it does, when to change it, and the default.
     running from the charger. An accessibility service (window changes only,
     no window content) tells SuvParts which app is open; every file is put
     back when you leave the app.
-  - **Kernel log** (live, updated every second; scroll up to pause following, or tap LIVE to pause): the last 400 lines of `dmesg`, with a filter. Errors are
-    red and warnings amber.
+  - **Kernel log**: the kernel's messages as they are written (`dmesg -w`
+    with su, no polling), up to the last 5000 lines. Each line shows its time
+    since boot, the driver it came from in its own colour, and errors in red
+    and warnings in amber, with All / Warnings / Errors chips that also count
+    them. Filter by text, wrap or scroll long lines, three text sizes, and a
+    full screen view. It follows new lines while at the bottom; scroll up to
+    read, or tap LIVE to pause. Long-press a line to copy it; copy or share
+    the lines shown, or save the whole log as a text file.
 - **Update**: kernel OTA from this org's
   [7.3 releases](https://github.com/Suvkernel/redwood-7.3-kernel/releases).
   A phone on the older 6.18 kernel is offered the latest 7.3 build as its

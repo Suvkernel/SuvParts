@@ -41,6 +41,7 @@ import com.suvkernel.suvparts.data.SysFs
 import com.suvkernel.suvparts.data.Tuning
 import com.suvkernel.suvparts.ota.KernelOta
 import com.suvkernel.suvparts.data.Knobs
+import com.suvkernel.suvparts.data.KernelLog
 import com.suvkernel.suvparts.data.SettingsGuard
 import com.suvkernel.suvparts.ota.AppOta
 import com.suvkernel.suvparts.jobs.BackgroundJobs
@@ -121,6 +122,10 @@ private const val PER_USER_RANGE = 100_000
 
 /** Twice: a lower max only takes once the min under it has come down, and the other way round */
 private const val DEFAULT_PASSES = 2
+/** Lines the live log keeps; older ones scroll out, the export still has them all */
+private const val LOG_MAX_LINES = 5000
+/** New log lines reach the screen at most this often */
+private const val LOG_PUBLISH_MS = 200L
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** A message in the user's language */
@@ -449,6 +454,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun power(action: PowerAction) {
         viewModelScope.launch { RootShell.run(action.command) }
+    }
+
+    // ---- Live kernel log ----
+
+    private val _klog = MutableStateFlow<List<KernelLog.Line>>(emptyList())
+    val klog: StateFlow<List<KernelLog.Line>> = _klog.asStateFlow()
+    private var klogJob: Job? = null
+
+    /**
+     * Follows the kernel log while the log screen is open: lines are parsed
+     * as they arrive and handed to the screen in batches, so a burst of
+     * thousands (the whole buffer at the start) costs one redraw, not one each.
+     */
+    fun startLog() {
+        if (klogJob?.isActive == true) return
+        klogJob = viewModelScope.launch(Dispatchers.Default) {
+            val buf = ArrayDeque<KernelLog.Line>()
+            val raw = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+            val reader = launch { KernelLog.stream().collect { raw.send(it) } }
+            var id = 0L
+            try {
+                while (kotlinx.coroutines.currentCoroutineContext()[Job]?.isActive == true) {
+                    var got = false
+                    while (true) {
+                        val line = raw.tryReceive().getOrNull() ?: break
+                        buf.addLast(KernelLog.parse(id++, line))
+                        if (buf.size > LOG_MAX_LINES) buf.removeFirst()
+                        got = true
+                    }
+                    if (got) _klog.value = buf.toList()
+                    kotlinx.coroutines.delay(LOG_PUBLISH_MS)
+                }
+            } finally {
+                reader.cancel()
+            }
+        }
+    }
+
+    /** Stops following; the su process reading the log ends with it */
+    fun stopLog() {
+        klogJob?.cancel()
+        klogJob = null
+    }
+
+    /** Saves the whole kernel log as a text file, with the kernel and time on top */
+    fun exportLog(uri: Uri) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val ok = runCatching {
+                val lines = KernelLog.all()
+                val text = buildString {
+                    appendLine("Kernel log, SuvParts ${AppOta.installedVersion(app)}")
+                    appendLine(_snap.value.kernelVersion.ifEmpty { "-" })
+                    appendLine(java.text.DateFormat.getDateTimeInstance().format(java.util.Date()))
+                    appendLine()
+                    lines.forEach { appendLine(it.plain) }
+                }
+                withContext(Dispatchers.IO) {
+                    app.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("No file")
+                }
+            }.isSuccess
+            _message.value = str(if (ok) R.string.log_saved else R.string.log_save_failed)
+        }
     }
 
     /** One read of the kernel log; the live view calls this in a loop */

@@ -230,7 +230,7 @@
 
     <string name="log_title">Kernel log</string>
     <string name="log_hint">What the kernel has been saying: drivers starting, errors, warnings.</string>
-    <string name="log_count">%1$d lines</string>
+    <string name="log_count">%1$d lines · long-press a line to copy it</string>
     <string name="log_filter">Filter, like battery or error</string>
 
     <!-- Update -->
@@ -787,4 +787,18 @@
         <item quantity="other">Put back %d settings another app had changed</item>
     </plurals>
     <string name="adv_perf">Speed</string>
+    <string name="log_all">All</string>
+    <string name="log_warnings">Warnings</string>
+    <string name="log_errors">Errors</string>
+    <string name="log_wrap">Wrap long lines</string>
+    <string name="log_text_size">Text size</string>
+    <string name="log_fullscreen">Full screen</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_share">Share</string>
+    <string name="log_save">Save as file</string>
+    <string name="log_saved">Kernel log saved</string>
+    <string name="log_save_failed">Could not save the kernel log</string>
+    <string name="log_copied">Copied the lines shown</string>
+    <string name="log_line_copied">Line copied</string>
+    <string name="log_new">↓ %1$d new</string>
 </resources>

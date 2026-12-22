@@ -189,7 +189,7 @@
     <string name="ex_saved">SuvParts 中的每项更改都会立即写入内核，并在每次开机时重新写入，因为内核重启后会忘记一切。</string>
     <string name="log_title">内核日志</string>
     <string name="log_hint">内核输出的信息：驱动启动、错误、警告。</string>
-    <string name="log_count">%1$d 行</string>
+    <string name="log_count">%1$d 行 · 长按一行即可复制</string>
     <string name="log_filter">筛选，例如 battery 或 error</string>
     <string name="ex_ota">直接从 GitHub 发布页下载最新的 Suvkernel，校验它在传输中没有损坏（SHA-256），并用 zip 自带的安装程序安装，和 Recovery 的方式相同。</string>
     <string name="ex_ota_when">偶尔检查一下。刷入后重启即可启动新内核。你的 SuvParts 设置会保留。</string>
@@ -708,4 +708,18 @@
         <item quantity="other">已恢复 %d 项被其他应用改动的设置</item>
     </plurals>
     <string name="adv_perf">速度</string>
+    <string name="log_all">全部</string>
+    <string name="log_warnings">警告</string>
+    <string name="log_errors">错误</string>
+    <string name="log_wrap">长行换行</string>
+    <string name="log_text_size">文字大小</string>
+    <string name="log_fullscreen">全屏</string>
+    <string name="log_copy">复制</string>
+    <string name="log_share">分享</string>
+    <string name="log_save">保存为文件</string>
+    <string name="log_saved">内核日志已保存</string>
+    <string name="log_save_failed">无法保存内核日志</string>
+    <string name="log_copied">已复制显示的行</string>
+    <string name="log_line_copied">已复制该行</string>
+    <string name="log_new">↓ %1$d 条新消息</string>
 </resources>

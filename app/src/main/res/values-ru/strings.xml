@@ -216,7 +216,7 @@
     <string name="ex_saved">Каждое изменение в SuvParts сразу записывается в ядро и повторно при каждой загрузке, потому что после перезапуска ядро всё забывает.</string>
     <string name="log_title">Журнал ядра</string>
     <string name="log_hint">Что сообщало ядро: запуск драйверов, ошибки, предупреждения.</string>
-    <string name="log_count">Строк: %1$d</string>
+    <string name="log_count">Строк: %1$d · долгое нажатие копирует строку</string>
     <string name="log_filter">Фильтр, например battery или error</string>
     <string name="ex_ota">Скачивает новейший Suvkernel прямо из релизов на GitHub, проверяет, что он не повреждён при загрузке (SHA-256), и устанавливает его собственным установщиком zip, как это сделал бы recovery.</string>
     <string name="ex_ota_when">Проверяйте время от времени. После прошивки перезагрузитесь, чтобы запустить новое ядро. Настройки SuvParts сохранятся.</string>
@@ -739,4 +739,18 @@
         <item quantity="other">Возвращено %d настройки, изменённых другим приложением</item>
     </plurals>
     <string name="adv_perf">Скорость</string>
+    <string name="log_all">Все</string>
+    <string name="log_warnings">Предупреждения</string>
+    <string name="log_errors">Ошибки</string>
+    <string name="log_wrap">Переносить длинные строки</string>
+    <string name="log_text_size">Размер текста</string>
+    <string name="log_fullscreen">Во весь экран</string>
+    <string name="log_copy">Копировать</string>
+    <string name="log_share">Поделиться</string>
+    <string name="log_save">Сохранить в файл</string>
+    <string name="log_saved">Журнал ядра сохранён</string>
+    <string name="log_save_failed">Не удалось сохранить журнал ядра</string>
+    <string name="log_copied">Показанные строки скопированы</string>
+    <string name="log_line_copied">Строка скопирована</string>
+    <string name="log_new">↓ новых: %1$d</string>
 </resources>
