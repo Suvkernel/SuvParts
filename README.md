@@ -48,13 +48,9 @@ that opens three short notes: what it does, when to change it, and the default.
     dirty ratio
   - I/O scheduler and read-ahead for all UFS LUNs
   - TCP congestion control
-  - **More settings**: load tracking speed, head start for the app on screen,
-    storage-wait boost, timer migration, BORE burst allowance; memory kept
-    free, background reclaim, compaction, write-back start, thrashing
-    protection; ECN, TCP Fast Open, slow start after idle, send queue limit;
-    storage statistics and request affinity; GPU idle delay. Each says what it
-    does, and a value that can cost battery, heat, smoothness or background
-    apps asks first. Only the settings the running kernel has are shown.
+  - **Extras**: extra speed for the app you are using, keep internet speed
+    after a pause, and lower lag in calls and games. A choice that uses more
+    battery asks first.
   - **Keep my settings** (on by default): if another kernel app such as
     Franco Kernel Manager changes a setting saved in SuvParts, SuvParts puts
     it back a few minutes after boot and then every 15 minutes. Only settings
