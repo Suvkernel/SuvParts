@@ -94,7 +94,7 @@ that opens three short notes: what it does, when to change it, and the default.
     read, or tap LIVE to pause. Long-press a line to copy it; copy or share
     the lines shown, or save the whole log as a text file.
 - **Update**: kernel OTA from this org's
-  [7.3 releases](https://github.com/Suvkernel/redwood-7.3-kernel/releases).
+  [7.3 releases](https://github.com/xiaomi-sm7325-devs/redwood-7.3-kernel/releases).
   A phone on the older 6.18 kernel is offered the latest 7.3 build as its
   update, with a note that it moves to the 7.3 line; a 7.3 phone is never
   offered 6.18.
